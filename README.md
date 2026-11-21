@@ -36,6 +36,7 @@ Mercator keeps the numbers of the projects in one place, on this computer only. 
 **Websites** (`/websites`)
 - Publishes a folder or ZIP at a fixed address on this PC, with an optional own Python server. Publication can start with the Hub.
 - Update, unpublish and undo the last change keep the same address. Each site's form submissions are read from Mercator.
+- Agents can declare the site's form route when publishing and export a pinned revision as a ZIP for local hosting.
 - [Package formats, forms and public destinations](docs/website-publishing.md).
 
 **Web analytics**
@@ -57,14 +58,14 @@ Environment: `MERCATOR_DATA_DIR`, `MERCATOR_PRODUCTS_DIR`, `MERCATOR_PORT`, `MER
 
 ## Connection with Faustus and the Hub
 
-Declares two production handoffs: a website package to its published local address, and the URL of an already published item to a publication record and calendar entry.
+Production handoffs cover local website publishing, form verification, hosting ZIP export, and publication records with calendar entries.
 
 The plugin manifest is `faustus-plugin.json` (family contract, `x-family`). Tools are served at `GET /api/agent/tools` and `POST /api/agent/call` (bearer token in `data/mcp-token`, created on first start) and through the stdio bridge `python mcp_server.py`, which needs `pip install -r requirements.txt`. The bridge forwards every call to the running dashboard and starts `python -m mercator` itself when nothing answers (`MERCATOR_BRIDGE_AUTOSTART=0` disables that; `MERCATOR_URL`, `MERCATOR_PORT`, `MERCATOR_DATA_DIR`, `MERCATOR_TOKEN_FILE` say where the server is).
 
 Tools by group:
 - Catalogue and sales: `mercator_catalog`, `mercator_sales`, `sales_batch_get`, `catalog_from_vulcan`.
 - Publication: `posts_list`, `post_get`, `post_upsert`, `post_schedule`, `post_publish`, `post_draft_from_media`, `post_caption_suggest`, `post_metrics_add`, `post_metrics_compare`, `posts_stats`, `posts_calendar_export`.
-- Websites: `website_publish`, `website_unpublish`, `website_undo`, `website_status`, `website_submissions`.
+- Websites: `website_publish`, `website_status`, `website_form_check`, `website_form_check_undo`, `website_submissions`, `website_export`, `website_export_undo`, `website_unpublish`, `website_undo`.
 - Analytics: `plausible_query`, `plausible_history`.
 - CRM: `crm_list`, `crm_get`, `crm_company_save`, `crm_deal_save`, `crm_patch`, `crm_activity_add`, `crm_summary`, `crm_export`.
 
