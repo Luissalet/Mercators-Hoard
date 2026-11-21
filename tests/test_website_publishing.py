@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import tempfile
@@ -84,6 +85,37 @@ class WebsitePublishingTest(unittest.TestCase):
             handle.writestr("site/index.html", "<p>zip</p>")
         published = self.publisher.publish("zipped", str(archive))
         self.assertEqual(_get(published["site"]["url"])[1], "<p>zip</p>")
+
+    def test_export_pins_the_snapshot_and_reimports_form_without_inbox_data(self):
+        form = {"path": "/api/encargos", "fields": {"details": "Synthetic"}, "marker_field": "details"}
+        source_sha = website_publishing._package_revision(self.site)
+        provenance = {"order_id": 7, "web": {"id": 18, "revision": 1}}
+        site = self.publisher.publish("demo", str(self.site), form=form,
+                                      source_sha256=source_sha, provenance=provenance)["site"]
+        self.publisher.form_check(site["url"])
+        (self.site / "index.html").write_text("<h1>Updated source</h1>", encoding="utf-8")
+        with self.assertRaises(PublicationError):
+            self.publisher.export("demo", site["revision"], provenance={"order_id": 8})
+        exported = self.publisher.export("demo", site["revision"], provenance=provenance)
+        path = Path(exported["path"])
+        self.assertEqual(exported["provenance"], provenance)
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), exported["sha256"])
+        with zipfile.ZipFile(path) as archive:
+            self.assertEqual(set(archive.namelist()), {"index.html", "style.css", "website.json"})
+            self.assertEqual(archive.read("index.html"), b"<h1>Version one</h1>")
+            self.assertEqual(json.loads(archive.read("website.json"))["form"]["path"], "/api/encargos")
+        reimported = self.publisher.publish("exported", str(path), source_sha256=exported["sha256"])["site"]
+        self.assertEqual(reimported["revision"], site["revision"])
+        self.assertEqual(self.publisher.submissions("exported")["submissions"], [])
+        self.assertEqual(self.publisher.form_check(reimported["url"])["verdict"], "pass")
+
+        self.publisher.publish("demo", str(self.site), form=form)
+        with self.assertRaises(PublicationError) as stale:
+            self.publisher.export("demo", site["revision"])
+        self.assertEqual(stale.exception.code, "website_revision")
+        self.publisher.export_undo(**exported["undo"]["arguments"])
+        self.assertFalse(path.exists())
+        self.assertEqual(_get(reimported["url"])[1], "<h1>Version one</h1>")
 
     def test_rejects_bad_ids_relative_sources_and_missing_index(self):
         with self.assertRaises(PublicationError):

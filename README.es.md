@@ -36,6 +36,7 @@ Mercator reúne en un solo sitio las cifras de los proyectos, solo en este orden
 **Webs** (/websites)
 - Publica una carpeta o un ZIP en una dirección fija de este PC, con servidor propio opcional. La publicación puede arrancar con el Hub.
 - Actualiza, despublica y deshaz el último cambio con la misma dirección. Consulta los envíos de cada formulario desde Mercator.
+- Los agentes pueden declarar la ruta del formulario al publicar y exportar una revisión concreta como ZIP para alojamiento local.
 - [Formatos de paquete, formulario y destinos públicos](docs/website-publishing.md).
 
 **Analítica web**
@@ -62,7 +63,7 @@ El manifiesto del plugin es `faustus-plugin.json` (contrato de la familia, `x-fa
 Herramientas por grupos:
 - Catálogo y ventas: `mercator_catalog`, `mercator_sales`, `sales_batch_get`, `catalog_from_vulcan`.
 - Publicación: `posts_list`, `post_get`, `post_upsert`, `post_schedule`, `post_publish`, `post_draft_from_media`, `post_caption_suggest`, `post_metrics_add`, `post_metrics_compare`, `posts_stats`, `posts_calendar_export`.
-- Webs: `website_publish`, `website_unpublish`, `website_undo`, `website_status`, `website_submissions`.
+- Webs: `website_publish`, `website_status`, `website_form_check`, `website_form_check_undo`, `website_submissions`, `website_export`, `website_export_undo`, `website_unpublish`, `website_undo`.
 - Analítica: `plausible_query`, `plausible_history`.
 - CRM: `crm_list`, `crm_get`, `crm_company_save`, `crm_deal_save`, `crm_patch`, `crm_activity_add`, `crm_summary`, `crm_export`.
 

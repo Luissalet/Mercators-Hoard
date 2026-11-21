@@ -34,6 +34,48 @@ STATIC_FORM = {"path": "/api/forms", "schema": "submissions",
                "marker_field": "name"}
 
 
+def test_declared_form_adds_a_route_to_the_snapshot_without_editing_the_source(publisher, tmp_path):
+    source = tmp_path / "site"
+    source.mkdir()
+    html = '<form action="/api/encargos" method="post"></form>'
+    (source / "index.html").write_text(html, encoding="utf-8")
+    original = publisher.publish("demo", str(source))
+    form = {"path": "/api/encargos", "fields": {"details": "Synthetic"}, "marker_field": "details"}
+    published = publisher.publish("demo", str(source), form=form)
+    url = published["site"]["url"]
+    assert published["site"]["revision"] != original["site"]["revision"]
+    assert not (source / "website.json").exists()
+    assert (source / "index.html").read_text(encoding="utf-8") == html
+    assert publisher.publish("demo", str(source), form=form)["undo_token"] == published["undo_token"]
+
+    report = publisher.form_check(url)
+    assert report["verdict"] == "pass"
+    assert report["submission"]["reference"] == report["checks"][0]["response_reference"]
+    status, normal = website_forms._hubclient.fetch(url + "api/forms", {"name": "Ordinary"},
+                                                    headers={"Origin": url.rstrip("/")})
+    assert status == 201
+    assert publisher.form_check_undo(**report["undo"]["arguments"])["deleted"] == 1
+    assert [row["reference"] for row in publisher.submissions("demo")["submissions"]] == [normal["reference"]]
+
+    publisher.undo(**published["undo"]["arguments"])
+    status, _ = website_forms._hubclient.fetch(url + "api/encargos", {"details": "Ordinary"},
+                                               headers={"Origin": url.rstrip("/")})
+    assert status == 404
+
+
+def test_declaration_cannot_override_a_packaged_form(publisher, static_site):
+    form = {"path": "/api/encargos", "fields": {"details": "Synthetic"}, "marker_field": "details"}
+    with pytest.raises(PublicationError, match="differs"):
+        publisher.publish("demo", static_site["source"], form=form)
+    assert publisher.form_check(static_site["url"])["verdict"] == "pass"
+
+
+def test_declaration_rejects_a_fixture_larger_than_the_post_limit(publisher, static_site):
+    form = {"path": "/api/encargos", "fields": {"details": "á" * 3000}, "marker_field": "details"}
+    with pytest.raises(PublicationError, match="size limit"):
+        publisher.publish("new", static_site["source"], form=form)
+
+
 def test_static_form_verifies_receipt_and_undo_targets_one_submission(publisher, static_site):
     url = static_site["url"]
     status, normal = website_forms._hubclient.fetch(url + "api/forms", {"name": "Ordinary entry"},

@@ -13,6 +13,7 @@ import crm
 import mercator_family
 import publishing
 from hoard_link.agentkit import cap_result
+from website_forms import FORM_PROPERTIES
 
 INSTRUCTIONS = (
     "Mercator's Hoard keeps the owner's publishing plan (reels, shorts, videos, Cults3D listings), the metrics of each post, "
@@ -22,7 +23,8 @@ INSTRUCTIONS = (
     "CRM: inspect crm_list / crm_get before editing; saves require expected_revision. Deal values and probabilities "
     "are owner estimates, won is not collected revenue. Link contacts with people_ref and documents with document_refs. "
     "Record real interactions with crm_activity_add; never send outreach or add invented activity. "
-    "Use website_publish to deploy a package and website_form_check to verify its form and private inbox."
+    "Use website_publish to deploy a package, website_form_check to verify its form and private inbox, "
+    "and website_export to retrieve the pinned hosting ZIP."
 )
 
 STRING = {"type": "string"}
@@ -410,7 +412,17 @@ TOOLS.extend([
          "source_sha256": {**STRING, "description": "Expected SHA-256 of the ZIP or fingerprint of the folder package."},
          "provenance": {"type": "object", "description": "Pinned order and piece identities from the Hub handoff."},
          "start_with_hub": {"type": "boolean", "default": True, "description": "Enable Mercator in the local Hub keep-alive list."},
+         "form": {**_schema(FORM_PROPERTIES, list(FORM_PROPERTIES)),
+                  "description": "Declare a static website's POST route for the local inbox."},
      }, ["slug", "source"]), "annotations": _ann(False, True), "run": lambda a: _website("publish", a)},
+    {"name": "website_export", "description": "Export a pinned local hosting ZIP. Exporta el ZIP de alojamiento.\nReturns path, SHA-256, provenance and undo.",
+     "inputSchema": _schema({"slug": WEBSITE_SLUG, "revision": STRING,
+                             "provenance": {"type": "object", "description": "Expected order and source piece identities from publication."}},
+                            ["slug", "revision"]),
+     "annotations": _ann(False, False), "run": lambda a: _website("export", a)},
+    {"name": "website_export_undo", "description": "Remove the exported ZIP. Retira el ZIP exportado.\nUse the token returned by website_export.",
+     "inputSchema": _schema({"undo_token": STRING}, ["undo_token"]),
+     "annotations": _ann(False, True), "run": lambda a: _website("export_undo", a)},
     {"name": "website_unpublish", "description": "Stop serving a website and keep its files, address and inbox for undo.\nPass the returned token to website_undo to resume it.",
      "inputSchema": _schema({"slug": WEBSITE_SLUG}, ["slug"]),
      "annotations": _ann(False, True), "run": lambda a: _website("unpublish", a)},

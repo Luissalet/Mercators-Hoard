@@ -27,13 +27,15 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import uuid4
 
 from hoard_link import _hubclient, guard
-from hoard_link.atomic import write_json_atomic
-from website_forms import PublicationError, check_form, inbox_item, inbox_sources, read_contract, undo_check
+from hoard_link.atomic import replace_with_retry, write_json_atomic
+from website_forms import (
+    CONTRACT_FILE, STATIC_FORM_MAX_BYTES, STATIC_FORM_PATH, TOKEN, PublicationError, check_form, declare_static_form,
+    inbox_item, inbox_sources, read_contract, undo_check,
+)
 
 HOST = "127.0.0.1"
 MAX_FILES = 10_000
 MAX_BYTES = 512 * 1024 * 1024
-MAX_FORM = 16 * 1024
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 INBOX = """
     CREATE TABLE IF NOT EXISTS submissions (
@@ -71,7 +73,6 @@ def _server_entry(value: str) -> str:
 
 
 def _write_package(source: Path, target: Path, expected_sha256=None) -> str:
-    digest = hashlib.sha256()
     total = count = 0
     names: set[str] = set()
 
@@ -123,16 +124,21 @@ def _write_package(source: Path, target: Path, expected_sha256=None) -> str:
     except (OSError, zipfile.BadZipFile, NotImplementedError) as exc:
         raise PublicationError("invalid_package", "The website package could not be copied.") from exc
 
+    revision = _package_revision(target)
+    if expected_sha256 and source.is_dir() and revision != expected_sha256:
+        raise PublicationError("source_changed", "The folder differs from the requested revision.")
+    return revision
+
+
+def _package_revision(target: Path) -> str:
+    digest = hashlib.sha256()
     for member in sorted(path for path in target.rglob("*") if path.is_file()):
         name = member.relative_to(target).as_posix().encode("utf-8")
         digest.update(len(name).to_bytes(4, "big"))
         digest.update(name)
         with member.open("rb") as handle:
             digest.update(hashlib.file_digest(handle, "sha256").digest())
-    revision = digest.hexdigest()
-    if expected_sha256 and source.is_dir() and revision != expected_sha256:
-        raise PublicationError("source_changed", "The folder differs from the requested revision.")
-    return revision
+    return digest.hexdigest()
 
 
 def _hub_startup(enable=False) -> dict:
@@ -169,6 +175,7 @@ class Publisher:
 
     def __init__(self, data: Path):
         self.root = data.resolve() / "websites"
+        self.exports = self.root.with_name("website-exports")
         self.registry = self.root / "sites.json"
         self._lock = threading.RLock()
         self._processes: dict[str, subprocess.Popen] = {}
@@ -303,7 +310,7 @@ class Publisher:
                 return port
         raise PublicationError("start_failed", "No free local port could be assigned to this website.")
 
-    def _snapshot(self, slug, source, server, source_sha256):
+    def _snapshot(self, slug, source, server, source_sha256, form):
         versions = self._site_dir(slug) / "versions"
         versions.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="import-", dir=versions) as work:
@@ -325,10 +332,19 @@ class Publisher:
                 server = declared_entry
             if server and (not (package / server).is_file() or public == "."):
                 raise PublicationError("invalid_server", "A Python server needs its entry file and public/index.html.")
+            if form is not None:
+                if server:
+                    raise PublicationError("invalid_form", "The built-in form inbox requires a static website.")
+                declared = declare_static_form(contract, form)
+                if declared != contract:
+                    write_json_atomic(package / CONTRACT_FILE, declared, sort_keys=True)
+                    revision = _package_revision(staging)
+                    contract = read_contract(package)
+            package_sha256 = revision if package == staging else _package_revision(package)
             version = versions / revision
             if not version.exists():
                 package.rename(version)
-        return revision, public, server, contract
+        return revision, public, server, contract, package_sha256
 
     @staticmethod
     def _validate_slug(slug):
@@ -344,7 +360,8 @@ class Publisher:
                 "server": site["server"], "source": site["source"], "undo_token": site.get("undo_token"),
                 **({"provenance": site["provenance"]} if site.get("provenance") else {})}
 
-    def publish(self, slug, source, title=None, server="", start_with_hub=True, source_sha256=None, provenance=None):
+    def publish(self, slug, source, title=None, server="", start_with_hub=True, source_sha256=None, provenance=None,
+                form=None):
         self._validate_slug(slug)
         if not isinstance(source, str) or not Path(source).is_absolute():
             raise PublicationError("invalid_source", "Enter an absolute local path to a folder or ZIP.")
@@ -367,11 +384,13 @@ class Publisher:
             raise PublicationError("invalid_options", "Enter a title up to 120 characters and a valid startup option.")
         with self._lock:
             before = self._sites.get(slug)
-            revision, public, server, contract = self._snapshot(slug, original, server, source_sha256)
+            revision, public, server, contract, package_sha256 = self._snapshot(
+                slug, original, server, source_sha256, form
+            )
             port = before["port"] if before else self._free_port()
             site = {"title": title.strip(), "port": port, "revision": revision, "public": public,
                     "server": server, "source": str(original), "active": True,
-                    "contract": contract, "provenance": provenance}
+                    "contract": contract, "provenance": provenance, "package_sha256": package_sha256}
             stable = site.keys()
             if before and all(before.get(key) == site[key] for key in stable):
                 if not self._running(slug):
@@ -387,6 +406,47 @@ class Publisher:
         result["hub_startup"] = _hub_startup(enable=start_with_hub)
         result["undo"] = {"tool": "website_undo", "arguments": {"slug": slug, "undo_token": result["undo_token"]}}
         return result
+
+    def export(self, slug, revision, provenance=None):
+        self._validate_slug(slug)
+        with self._lock:
+            site = self._get(slug)
+            if site["revision"] != revision or (provenance is not None and site.get("provenance") != provenance):
+                raise PublicationError("website_revision", "Choose the current publication revision.")
+            bundle = self._bundle(slug, site)
+            if not bundle.is_dir():
+                raise PublicationError("missing_package", "The published package is missing.")
+            if site.get("package_sha256") and _package_revision(bundle) != site["package_sha256"]:
+                raise PublicationError("package_changed", "The stored package differs from the publication revision.")
+            self.exports.mkdir(parents=True, exist_ok=True)
+            token = uuid4().hex
+            destination = self.exports / f"{token}.zip"
+            contract = site.get("contract") or {"version": 1}
+            manual_server = site["server"] and "server" not in contract
+            with tempfile.TemporaryDirectory(prefix="export-", dir=self.exports) as work:
+                path = Path(work) / "website.zip"
+                with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+                    for member in sorted(candidate for candidate in bundle.rglob("*") if candidate.is_file()):
+                        name = member.relative_to(bundle).as_posix()
+                        if name != CONTRACT_FILE or not manual_server:
+                            archive.write(member, name)
+                    if manual_server:
+                        contract = {**contract, "server": {"entry": site["server"], "origin": "port", "readiness": "/"}}
+                        archive.writestr(CONTRACT_FILE, json.dumps(contract, ensure_ascii=False))
+                with path.open("rb") as stream:
+                    sha = hashlib.file_digest(stream, "sha256").hexdigest()
+                replace_with_retry(path, destination)
+        return {"ok": True, "slug": slug, "revision": revision, "path": str(destination), "sha256": sha,
+                "provenance": site.get("provenance"),
+                "undo": {"tool": "website_export_undo", "arguments": {"undo_token": token}}}
+
+    def export_undo(self, undo_token):
+        if not isinstance(undo_token, str) or not TOKEN.fullmatch(undo_token):
+            raise PublicationError("invalid_undo", "Use the undo token returned by a website export.")
+        with self._lock:
+            path = self.exports / f"{undo_token}.zip"
+            path.unlink(missing_ok=True)
+        return {"ok": True}
 
     def unpublish(self, slug):
         self._validate_slug(slug)
@@ -468,8 +528,9 @@ class Publisher:
 
 
 class StaticWebsite(SimpleHTTPRequestHandler):
-    def __init__(self, *args, directory, database, **kwargs):
+    def __init__(self, *args, directory, database, form_path=STATIC_FORM_PATH, **kwargs):
         self.database = database
+        self.form_path = form_path
         super().__init__(*args, directory=directory, **kwargs)
 
     def _allowed(self):
@@ -506,7 +567,7 @@ class StaticWebsite(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/api/forms":
+        if urlsplit(self.path).path not in (STATIC_FORM_PATH, self.form_path):
             return self._reply(404, {"error": "not_found"})
         port = self.server.server_port
         content_type = self.headers.get_content_type()
@@ -514,7 +575,7 @@ class StaticWebsite(SimpleHTTPRequestHandler):
             return self._reply(403, {"error": "origin"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= MAX_FORM:
+            if not 0 < length <= STATIC_FORM_MAX_BYTES:
                 return self._reply(413, {"error": "size"})
             raw = self.rfile.read(length).decode("utf-8")
             if content_type == "application/json":
@@ -556,7 +617,9 @@ def _website_worker():
             sys.argv.extend(["--origin", origin[0]])
         runpy.run_path(str(path), run_name="__main__")
     else:
-        handler = partial(StaticWebsite, directory=public, database=database)
+        contract = read_contract(Path.cwd()) or {}
+        form_path = contract.get("form", {}).get("path", STATIC_FORM_PATH)
+        handler = partial(StaticWebsite, directory=public, database=database, form_path=form_path)
         with ThreadingHTTPServer((HOST, int(port)), handler) as httpd:
             httpd.serve_forever()
 

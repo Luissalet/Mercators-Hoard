@@ -16,6 +16,14 @@ TEST_MARK = re.compile(r" \[mercator-test:([a-f0-9]{32})\]$")
 COMMISSION_FIELDS = {"name", "email", "category", "details"}
 MARKER_TEMPLATE = " [mercator-test:{}]"
 MARKER_SIZE = len(MARKER_TEMPLATE.format("0" * 32))
+STATIC_FORM_PATH = "/api/forms"
+STATIC_FORM_MAX_BYTES = 16 * 1024
+FORM_PROPERTIES = {
+    "path": {"type": "string", "description": "Same-origin POST path used by the website."},
+    "fields": {"type": "object", "additionalProperties": {"type": "string"},
+               "description": "Synthetic text fields used by the form check."},
+    "marker_field": {"type": "string", "description": "Free-text field that keeps the test marker."},
+}
 
 
 class PublicationError(ValueError):
@@ -27,6 +35,32 @@ class PublicationError(ValueError):
 def _route(path):
     return (isinstance(path, str) and re.fullmatch(r"/(?:[a-zA-Z0-9_.~-]+/)*[a-zA-Z0-9_.~-]*", path)
             and not any(part in (".", "..") for part in path.split("/")))
+
+
+def _valid_form(form):
+    if (not isinstance(form, dict) or form.keys() != FORM_PROPERTIES.keys() | {"schema"}
+            or not _route(form["path"]) or form["schema"] not in ("submissions", "commissions")):
+        return False
+    fields = form["fields"]
+    marker = form["marker_field"]
+    return (isinstance(fields, dict) and 1 <= len(fields) <= 30
+            and all(isinstance(key, str) and re.fullmatch(r"[\w-]{1,64}", key) and isinstance(value, str)
+                    and value == value.strip() and 0 < len(value) <= 4000 for key, value in fields.items())
+            and isinstance(marker, str) and marker in fields and len(fields[marker]) + MARKER_SIZE <= 4000
+            and (form["schema"] != "commissions" or fields.keys() == COMMISSION_FIELDS))
+
+
+def declare_static_form(contract, form):
+    if not isinstance(form, dict) or form.keys() != FORM_PROPERTIES.keys():
+        raise PublicationError("invalid_form", "Provide the POST path, synthetic fields and marker field.")
+    declared = {**form, "schema": "submissions"}
+    if not _valid_form(declared):
+        raise PublicationError("invalid_form", "Review the POST path, synthetic fields and marker field.")
+    if len(json.dumps(declared["fields"])) + MARKER_SIZE > STATIC_FORM_MAX_BYTES:
+        raise PublicationError("invalid_form", "The synthetic submission exceeds the static form size limit.")
+    if contract and ("server" in contract or contract.get("form", declared) != declared):
+        raise PublicationError("invalid_form", "The form differs from the server or form declared in website.json.")
+    return {**(contract or {"version": 1}), "form": declared}
 
 
 def read_contract(package):
@@ -49,17 +83,9 @@ def read_contract(package):
             raise ValueError("invalid server")
         if "form" in obj:
             form = obj["form"]
-            if (not isinstance(form, dict) or form.keys() != {"path", "schema", "fields", "marker_field"}
-                    or not _route(form["path"]) or form["schema"] not in ("submissions", "commissions")
-                    or not isinstance(form["fields"], dict) or not 1 <= len(form["fields"]) <= 30
-                    or not all(re.fullmatch(r"[\w-]{1,64}", key) and isinstance(value, str)
-                               and value == value.strip() and 0 < len(value) <= 4000
-                               for key, value in form["fields"].items())
-                    or not isinstance(form["marker_field"], str) or form["marker_field"] not in form["fields"]
-                    or len(form["fields"][form["marker_field"]]) + MARKER_SIZE > 4000
-                    or (form["schema"] == "commissions" and form["fields"].keys() != COMMISSION_FIELDS)):
+            if not _valid_form(form):
                 raise ValueError("invalid form")
-            if not server and (form["path"], form["schema"]) != ("/api/forms", "submissions"):
+            if not server and form["schema"] != "submissions":
                 raise ValueError("invalid static form")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise PublicationError("invalid_contract", "Review the version, server and form in website.json.") from exc
