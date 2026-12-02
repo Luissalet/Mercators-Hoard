@@ -2,7 +2,7 @@
 
 ## English
 
-Open **Websites** from Mercator and enter a full path to a local folder or ZIP, plus a stable identifier. Use the same identifier when you update the package. The address stays fixed across updates, unpublish, undo and Mercator restarts. **Start Mercator with the Hub** adds Mercator to the Hub's keep-alive list. It applies to the app and is managed in the Hub. Mercator restores active sites when it starts and retains each site's form inbox after it is unpublished.
+Open **Websites** from Mercator and enter a full path to a local folder or ZIP, plus a stable identifier. Use the same identifier when you update the package. The address stays fixed across updates, unpublish, undo and Mercator restarts. When publishing, **Start Mercator with the Hub** asks the Hub to enable startup for the app. Websites displays the resulting startup status and warns if startup with the Hub is paused or unconfirmed. Manage the setting in the Hub. Mercator restores active sites when it starts and retains each site's form inbox after it is unpublished.
 
 The package needs `index.html` at its root or under `public/`. A ZIP may wrap the package in a single folder. For deployments with a bundled server, put the publishable files under `public/` and place `website.json` at the package root. A manual publication can also specify the entry file without a manifest.
 
@@ -28,7 +28,7 @@ For a public deployment, choose an HTTPS reverse proxy to the website's own port
 
 ## Español
 
-Abre **Webs** en Mercator y escribe la ruta completa de una carpeta o un ZIP local y un identificador estable. Usa el mismo identificador para actualizar el paquete. La dirección se conserva al actualizar, despublicar, deshacer y reiniciar Mercator. **Arrancar Mercator con el Hub** añade Mercator a la lista de arranque del Hub. Es un ajuste de la app y se gestiona desde el Hub. Al arrancar, Mercator recupera las webs activas y conserva el buzón de formularios de cada web despublicada.
+Abre **Webs** en Mercator y escribe la ruta completa de una carpeta o un ZIP local y un identificador estable. Usa el mismo identificador para actualizar el paquete. La dirección se conserva al actualizar, despublicar, deshacer y reiniciar Mercator. Al publicar, **Arrancar Mercator con el Hub** solicita al Hub que habilite el arranque de la app. Webs muestra el estado de arranque y avisa si el arranque con el Hub está en pausa o sin confirmar. El ajuste se gestiona desde el Hub. Al arrancar, Mercator recupera las webs activas y conserva el buzón de formularios de cada web despublicada.
 
 Incluye `index.html` en la raíz o en `public/`. El ZIP puede contener una única carpeta con el paquete. Si el paquete incluye un servidor, guarda en `public/` los archivos que se van a servir y declara el servidor en `website.json`, en la raíz del paquete. Para una publicación manual también puedes indicar la ruta relativa del archivo Python.
 

@@ -14,7 +14,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 - Al arrancar y cada seis horas consulta, para WatchHoard y BookHoard, el total de usuarios de Auth y las altas de los últimos 30 días en Supabase, y las peticiones y errores de los Workers durante los últimos siete días en Cloudflare. **Actualizar datos** adelanta la consulta. Cada fuente muestra su estado y la fecha de lectura cuando está disponible. Si falla una fuente, sus cifras se muestran con un guion.
 
 **Ventas de Cults**
-- Importa un CSV de ventas exportado de Cults y asigna las columnas de fecha, producto e ingreso. La moneda y el ID de venta son opcionales. Si falta la moneda o dejas su columna sin asignar, el importe se registra en EUR. Admite coma, punto y coma y tabulador como separadores. Reimportar el mismo fichero no duplica las ventas.
+- Importa un CSV de ventas exportado de Cults y asigna las columnas de fecha, producto e ingreso. La moneda y el ID de venta son opcionales. Mercator usa EUR si la columna de moneda no está asignada o la celda está vacía. Si la celda contiene solo espacios en blanco, se rechaza la importación. Admite coma, punto y coma y tabulador como separadores. Reimportar el mismo fichero no duplica las ventas.
 - Importes y fechas siguen las reglas de la familia (`1.234,56`, `1,234.56`, `(12.00)`, `28/09/2026`, `2026-09-28`, `Sep 14, 2026`...). El separador decimal se deduce de la columna y se reintenta por celda si falla. Las fechas requieren año.
 - Los ingresos se muestran por moneda. Las monedas nunca se suman y el ingreso no se presenta como beneficio.
 - **Ver lote importado** / **Ver último lote** muestran las ventas añadidas por una importación: origen, hora, filas procesadas, ventas añadidas e importes por moneda, 50 líneas por página. Consultar nunca vuelve a importar.
@@ -34,7 +34,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 - **Sugerir texto** pide hasta tres propuestas. Requiere el cliente HTTP opcional que usa la biblioteca compartida y un modelo de lenguaje que ya esté accesible.
 
 **Webs** (`/websites`)
-- Publica una carpeta o un ZIP local en una dirección fija de bucle local, con un servidor Python incluido opcional. **Arrancar Mercator con el Hub** añade la app a la lista de arranque del Hub. Mercator recupera las webs activas al arrancar.
+- Publica una carpeta o un ZIP local en una dirección fija de bucle local, con un servidor Python incluido opcional. Al publicar, **Arrancar Mercator con el Hub** solicita al Hub que habilite el arranque de Mercator. Webs muestra si Mercator arranca con el Hub o bajo demanda, o si el arranque con el Hub está en pausa o sin confirmar. Mercator recupera las webs activas al arrancar.
 - Usa el mismo identificador para actualizar el paquete en su dirección actual. Puedes despublicar o deshacer el último cambio y conservar el buzón de formularios de la web.
 - Los agentes pueden declarar una ruta POST para el formulario de una web estática, cotejar un envío sintético con el buzón y deshacer la prueba. También pueden exportar la revisión actual como ZIP y comprobar su huella con el SHA-256 devuelto.
 - [Formatos de paquete, formulario y destinos públicos](docs/website-publishing.md).
