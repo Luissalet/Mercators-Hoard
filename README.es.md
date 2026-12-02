@@ -6,59 +6,63 @@ Panel local que sigue el uso de WatchHoard y BookHoard, las fichas y ventas de C
 
 ## Qué es
 
-Mercator reúne en un solo sitio las cifras de los proyectos, solo en este ordenador. El historial se guarda en `data/mercator.sqlite3`; nada sale a ningún sitio. El panel está en español. La gestión de webs está en español e inglés. Las cifras se muestran siempre con su origen y su fecha, y una fuente que no se puede leer se marca como pendiente en lugar de presentar un valor antiguo como actual.
+Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guarda los registros y el historial en `data/mercator.sqlite3` y consulta los servicios configurados para obtener métricas. El panel y la página de publicación están en castellano. La gestión de webs está disponible en castellano e inglés.
 
 ## Qué hace
 
 **Proyectos activos**
-- Al arrancar y cada seis horas lee el número de usuarios de Supabase Auth y las peticiones y errores de los Cloudflare Workers de WatchHoard y BookHoard. **Refresh data** adelanta la lectura.
+- Al arrancar y cada seis horas consulta, para WatchHoard y BookHoard, el total de usuarios de Auth y las altas de los últimos 30 días en Supabase, y las peticiones y errores de los Workers durante los últimos siete días en Cloudflare. **Actualizar datos** adelanta la consulta. Cada fuente muestra su estado y la fecha de lectura cuando está disponible. Si falla una fuente, sus cifras se muestran con un guion.
 
 **Ventas de Cults**
-- Importa un CSV de ventas exportado de Cults: se asignan las columnas de fecha, producto e ingreso (moneda e ID de venta son opcionales); valen los separadores coma, punto y coma y tabulador. Reimportar el mismo fichero nunca cuenta las ventas dos veces.
-- Importes y fechas siguen las reglas de la familia (`1.234,56`, `1,234.56`, `(12.00)`, `28/09/2026`, `2026-09-28`, `Sep 14, 2026`...). El separador decimal se toma de toda la columna; una fecha sin año se rechaza, nunca se adivina.
+- Importa un CSV de ventas exportado de Cults y asigna las columnas de fecha, producto e ingreso. La moneda y el ID de venta son opcionales. Si falta la moneda o dejas su columna sin asignar, el importe se registra en EUR. Admite coma, punto y coma y tabulador como separadores. Reimportar el mismo fichero no duplica las ventas.
+- Importes y fechas siguen las reglas de la familia (`1.234,56`, `1,234.56`, `(12.00)`, `28/09/2026`, `2026-09-28`, `Sep 14, 2026`...). El separador decimal se deduce de la columna y se reintenta por celda si falla. Las fechas requieren año.
 - Los ingresos se muestran por moneda. Las monedas nunca se suman y el ingreso no se presenta como beneficio.
 - **Ver lote importado** / **Ver último lote** muestran las ventas añadidas por una importación: origen, hora, filas procesadas, ventas añadidas e importes por moneda, 50 líneas por página. Consultar nunca vuelve a importar.
 
 **Catálogo de productos**
-- Lee, sin modificar, las carpetas de producto de `Desktop/Modelos/Contornos pokemon` (o la carpeta indicada en `MERCATOR_PRODUCTS_DIR`) y detecta sus ficheros `cults3d.json`.
+- Lee las carpetas de producto y sus ficheros `cults3d.json` sin modificarlos. Indica `MERCATOR_PRODUCTS_DIR` en el entorno o en `.env` para elegir la carpeta del catálogo.
 - Busca por título o ID local y filtra por todos, fichas sin etiquetas, o sin ficha / formato dañado, en páginas nativas de 50. Son indicadores locales de ficheros, no prueba de publicación.
 - `catalog_from_vulcan` pide a Vulcan su catálogo de fichas y lo incorpora (requiere Vulcan en marcha).
 
 **Publicación** (`/publicacion`)
-- Publicaciones con plataforma (Instagram Reel/post, TikTok, YouTube Short/vídeo, X, Cults3D, otra), título, texto, hashtags, referencia al medio, estado (idea, borrador, programada, publicada, archivada), fechas, URL y notas. La referencia puede ser `hoard://lumiere/render/<id>`, `hoard://prospero/production/<id>`, `hoard://vulcan/model/<id>` o una ruta de fichero; las imágenes y vídeos tienen vista previa.
-- Calendario semanal o mensual y tablero por estado; contador de caracteres por plataforma y botón para copiar el texto.
+- Registra la plataforma (Instagram Reel/post, TikTok, YouTube Short/vídeo, X, Cults3D, otra), el título, el texto, los hashtags, la referencia al medio, el estado (idea, borrador, programada, publicada, archivada), las fechas, la URL y las notas. Las referencias como `hoard://lumiere/render/<id>`, `hoard://prospero/production/<id>` y `hoard://vulcan/model/<id>` se muestran como texto. Para ver una vista previa, guarda la publicación con la ruta absoluta de una imagen o un vídeo local compatible.
+- Calendario semanal o mensual y tablero por estado, con contador de caracteres por plataforma y botón para copiar el texto. Programar o **Marcar publicada** actualiza el registro local. Publica el contenido por separado en la plataforma.
 - **Desde un medio** crea o localiza el borrador de una referencia (si ya existe uno no archivado se devuelve sin cambios). **Usar como base** abre un borrador nuevo y editable a partir de una publicación guardada sin arrastrar fechas, URL ni métricas.
 - **Descargar programadas (.ics)** exporta a tu agenda las publicaciones programadas del calendario visible y de los filtros; no sincroniza ni publica. Véase [docs/calendar-export.md](docs/calendar-export.md).
-- Métricas: añade capturas a mano (visualizaciones, me gusta, comentarios, compartidos, guardados, ventas, ingresos) o importa un CSV por plataforma con asignación de columnas editable (los preajustes de YouTube Studio, Instagram y TikTok son heurísticos: revisa la asignación). Gráficas por publicación, totales por plataforma y mejores horas para publicar.
+- Métricas: añade capturas a mano (visualizaciones, me gusta, comentarios, compartidos, guardados, ventas, ingresos) o importa un CSV por plataforma con asignación de columnas editable (los preajustes de YouTube Studio, Instagram y TikTok son heurísticos: revisa la asignación). Gráficas por publicación, totales por plataforma y mejores días y horas para publicar.
 - **Comparar crecimiento**: compara la última captura completa en o antes de dos fechas (o de la primera a la última), con lecturas reales, cambios con signo y porcentajes. Los valores ausentes quedan vacíos, una base cero no tiene porcentaje y las monedas distintas se explican. Son cambios entre observaciones guardadas, no analítica en vivo de la plataforma ni beneficio.
-- Las sugerencias de texto aparecen solo si ya hay un modelo de lenguaje accesible; nada depende de ello.
+- **Sugerir texto** pide hasta tres propuestas. Requiere el cliente HTTP opcional que usa la biblioteca compartida y un modelo de lenguaje que ya esté accesible.
 
-**Webs** (/websites)
-- Publica una carpeta o un ZIP en una dirección fija de este PC, con servidor propio opcional. La publicación puede arrancar con el Hub.
-- Actualiza, despublica y deshaz el último cambio con la misma dirección. Consulta los envíos de cada formulario desde Mercator.
-- Los agentes pueden declarar la ruta del formulario al publicar y exportar una revisión concreta como ZIP para alojamiento local.
+**Webs** (`/websites`)
+- Publica una carpeta o un ZIP local en una dirección fija de bucle local, con un servidor Python incluido opcional. **Arrancar Mercator con el Hub** añade la app a la lista de arranque del Hub. Mercator recupera las webs activas al arrancar.
+- Usa el mismo identificador para actualizar el paquete en su dirección actual. Puedes despublicar o deshacer el último cambio y conservar el buzón de formularios de la web.
+- Los agentes pueden declarar una ruta POST para el formulario de una web estática, cotejar un envío sintético con el buzón y deshacer la prueba. También pueden exportar la revisión actual como ZIP y comprobar su huella con el SHA-256 devuelto.
 - [Formatos de paquete, formulario y destinos públicos](docs/website-publishing.md).
 
 **Analítica web**
-- Consulta la API Stats v2 de Plausible y guarda la consulta exacta, la respuesta, el origen y la hora. Admite periodos relativos o un intervalo explícito (**Personalizado**), métricas, dimensiones, filtros anidados, orden y paginación hasta 1000 filas. Las capturas guardadas se pueden volver a consultar con su consulta completa y exportar a JSON. No se instala ningún script de seguimiento. Requiere `PLAUSIBLE_API_KEY` (y opcionalmente `PLAUSIBLE_URL`, un origen HTTPS remoto o HTTP de bucle local).
+- Consulta la API Stats v2 de Plausible y guarda la consulta exacta, la respuesta, el origen y la hora. La API admite periodos relativos o un intervalo explícito (**Personalizado**), métricas, dimensiones, filtros anidados, orden y hasta 1000 filas por página. Las capturas guardadas se pueden exportar a JSON o volver a consultar con su consulta completa contra el origen configurado en ese momento. Los periodos relativos se evalúan de nuevo y las fechas fijas se conservan. Configura `PLAUSIBLE_API_KEY` en el entorno del servidor y, si procede, `PLAUSIBLE_URL` (por defecto `https://plausible.io`; los orígenes personalizados usan HTTPS o HTTP de bucle local). Mercator no instala scripts de seguimiento.
 
 **Clientes (CRM)**
 - Empresas y oportunidades (etapas: lead, qualified, proposal, negotiation, won, lost, archived) de encargos de IA, desarrollo y 3D, con proyecto, responsable y referencias; filtro por proyecto, responsable, etapa y texto. **Ver sus oportunidades** limita lista, resumen y exportaciones a una empresa.
 - Historial de interacciones por oportunidad: una fecha/hora ISO opcional con zona explícita se guarda como `observed_at`, aparte de la hora de registro. Anota una interacción que ocurrió; no envía nada.
-- Resumen por etapa y moneda (estimaciones del responsable; ganado no es cobrado) y exportación JSON/CSV.
+- Resumen por etapa y moneda (estimaciones del responsable; ganado no es cobrado) y exportación JSON/CSV. Una oportunidad abierta con fecha de seguimiento aparece en la agenda familiar con su próxima acción o su título.
 - Los formularios guardan solo los campos cambiados, así que los cambios simultáneos de un agente en otros campos se conservan.
 
 ## Cómo arrancarlo
 
-Ejecuta `python mercator.py` y abre [http://127.0.0.1:5195](http://127.0.0.1:5195), o deja que Hoard Hub lo arranque y abra su propia ventana. El servidor escucha solo en `127.0.0.1` y aplica el guardián de peticiones de la familia (`Host` y `Origin` de bucle local con el puerto del servidor; otros nombres de host van en `MERCATOR_ALLOWED_HOSTS`).
+Ejecuta `python mercator.py` desde la carpeta del proyecto y abre [http://127.0.0.1:5195](http://127.0.0.1:5195), o inicia Mercator desde Hoard Hub. El panel usa la biblioteca estándar de Python. El servidor escucha en `127.0.0.1` y valida `Host` y comprueba `Origin` cuando está presente. Añade nombres de host admitidos con `MERCATOR_ALLOWED_HOSTS`.
 
-Credenciales: Mercator lee `WatchHoard/watchhoard/.env` para WatchHoard. Para contar los usuarios Auth de BookHoard y leer las métricas de los Workers, copia `.env.example` a `.env` y rellena los valores locales (Cloudflare necesita un token de lectura de Analytics; WatchHoard y BookHoard tienen ajustes separados de cuenta y token). Nunca escribas credenciales en la interfaz ni las subas al repositorio.
+Para consultar las métricas de los proyectos, copia `.env.example` a `.env`. Mercator lee las URL de Supabase de la configuración de los proyectos hermanos. Las claves de servidor pueden venir de esa configuración o de `WATCHHOARD_SUPABASE_SERVICE_ROLE_KEY` y `BOOKHOARD_SUPABASE_SERVICE_ROLE_KEY`. Para las métricas de los Workers, indica `CLOUDFLARE_ACCOUNT_ID` y un token de lectura de Analytics en `CLOUDFLARE_API_TOKEN`. Añade el prefijo `WATCHHOARD_` o `BOOKHOARD_` a estas dos variables si cada proyecto usa valores propios.
 
-Entorno: `MERCATOR_DATA_DIR`, `MERCATOR_PRODUCTS_DIR`, `MERCATOR_PORT`, `MERCATOR_FAUSTUS_URL`.
+Configura `MERCATOR_PORT` y `MERCATOR_DATA_DIR` en el entorno del servidor para cambiar el puerto y la carpeta de datos. `MERCATOR_FAUSTUS_URL` sustituye la URL configurada para el copiloto.
 
 ## Conexión con Faustus y el Hub
 
-El manifiesto del plugin es `faustus-plugin.json` (contrato de la familia, `x-family`). Las herramientas se sirven en `GET /api/agent/tools` y `POST /api/agent/call` (token bearer en `data/mcp-token`, creado en el primer arranque) y por el puente stdio `python mcp_server.py`, que requiere `pip install -r requirements.txt`. El puente reenvía cada llamada al panel en marcha y arranca `python -m mercator` por su cuenta si nadie responde (`MERCATOR_BRIDGE_AUTOSTART=0` lo desactiva; `MERCATOR_URL`, `MERCATOR_PORT`, `MERCATOR_DATA_DIR`, `MERCATOR_TOKEN_FILE` indican dónde está el servidor).
+Los relevos de producción abarcan la publicación web local, la comprobación de formularios, la exportación del ZIP de alojamiento y las fichas de publicación con entradas de calendario.
+
+El manifiesto del plugin es `faustus-plugin.json` (contrato de la familia, `x-family`). `GET /api/health` identifica el servicio y `GET /api/agent/tools` lista las herramientas nativas. `POST /api/agent/call` acepta `{name, arguments}` y requiere el token bearer de la app, que se crea al arrancar en `data/mcp-token` por defecto.
+
+El puente stdio `python mcp_server.py` requiere `pip install -r requirements.txt`. Reenvía las llamadas a las herramientas de Mercator al servidor HTTP local y arranca `python -m mercator` si el servidor está caído, salvo que se configure `MERCATOR_BRIDGE_AUTOSTART=0`. `MERCATOR_URL` sustituye la dirección que el puente obtiene de `MERCATOR_PORT`. El puente usa `MERCATOR_TOKEN` si se indica y, en su defecto, el fichero elegido con `MERCATOR_TOKEN_FILE` o el token de `MERCATOR_DATA_DIR`.
 
 Herramientas por grupos:
 - Catálogo y ventas: `mercator_catalog`, `mercator_sales`, `sales_batch_get`, `catalog_from_vulcan`.
@@ -67,13 +71,13 @@ Herramientas por grupos:
 - Analítica: `plausible_query`, `plausible_history`.
 - CRM: `crm_list`, `crm_get`, `crm_company_save`, `crm_deal_save`, `crm_patch`, `crm_activity_add`, `crm_summary`, `crm_export`.
 
-Las respuestas al asistente se recortan a 20 000 bytes (`truncated` indica lo omitido); la página web recibe todo. Los errores llegan como `{ok: false, error, code}`.
+Las respuestas grandes para agentes se pueden recortar a unos 20 000 bytes. El campo `truncated` señala el recorte. Este límite no se aplica a las API de la interfaz web. Los errores al despachar una herramienta llevan `ok: false` y un campo `error`, a veces con `code`.
 
-Eventos: `mercator.post.scheduled`, `mercator.post.published`, `mercator.post.drafted`, `mercator.sales.imported {batch}` (para que una regla del hub registre el ingreso). `GET /api/family/agenda` devuelve las publicaciones programadas (tipo `publish`) con el mismo token.
+Los eventos incluyen `mercator.post.scheduled`, `mercator.post.published`, `mercator.post.drafted` y `mercator.sales.imported` (incluye `batch` cuando se añaden ventas). `GET /api/family/agenda` usa el mismo token bearer e incluye las publicaciones programadas (`publish`) y los seguimientos con fecha de las oportunidades abiertas (`followup`).
 
-**Consultar desde Faustus.** El icono de Faustus abre el copiloto compartido en el panel y en la página de publicación, también dentro de los diálogos. Los chats, borradores, llamadas al modelo y herramientas se quedan en Faustus; Mercator solo guarda su `data/copilot-space-id` estable. El panel recibe la vista actual, los identificadores reales de los registros y los campos sin guardar de los editores; al terminar un turno se refrescan listas y métricas sin perder los borradores abiertos. Véase [docs/copilot.md](docs/copilot.md).
+**Consultar desde Faustus.** El icono de Faustus abre el copiloto compartido en el panel, en Publicación y en Webs. En el panel y en Publicación, el copiloto recibe la vista actual y, cuando están disponibles, los identificadores de los registros y los campos sin guardar. Al terminar un turno se actualizan las listas y las métricas guardadas y se conservan los cambios abiertos. Faustus conserva los chats, los borradores, las llamadas al modelo y las herramientas. Mercator guarda un identificador estable del copiloto en `data/copilot-space-id` por defecto. Véase [docs/copilot.md](docs/copilot.md).
 
-**Skills.** La app lleva `catalogue-and-sales-metrics` y `measured-improvement` de la biblioteca de skills de la familia para los agentes que se conectan, que se leen con `skills_list` y `skill_read` y se asignan en la página de skills (`/api/agent/skills/page`) o en la pestaña Skills del hub.
+**Skills.** El manifiesto solicita `catalogue-and-sales-metrics`, `measured-improvement` y `deployment-patterns` a la biblioteca de la familia. Cuando hay skills disponibles en la colección local, el puente stdio añade `skills_list`, `skill_read`, `skills_library` y `skills_assign`. Usa `HOARD_SKILLS=0` para desactivar estas herramientas del puente.
 
 ## Estructura del proyecto
 
@@ -82,10 +86,10 @@ Eventos: `mercator.post.scheduled`, `mercator.post.published`, `mercator.post.dr
 | `mercator.py`, `mercator_family.py` | servidor e integración con la familia |
 | `agent_tools.py`, `mcp_server.py` | herramientas y puente stdio |
 | `crm.py`, `publishing.py`, `post_csv.py`, `calendar_export.py`, `cults_catalog.py`, `plausible_stats.py` | CRM, publicación, importación CSV, exportación de calendario, catálogo, Plausible |
-| `hoard_link/` | biblioteca compartida de la familia, incluida sin cambios (solo biblioteca estándar) |
-| `website_publishing.py` | alojamiento local y buzón de formularios |
+| `website_publishing.py`, `website_forms.py` | alojamiento local y buzón de formularios |
+| `hoard_link/` | biblioteca compartida de la familia y su [licencia](hoard_link/LICENSE) |
 | `static/` | interfaz web |
-| `docs/` | referencias de exportación de calendario y copiloto |
+| `docs/` | referencias de exportación de calendario, publicación web y copiloto |
 | `tests/` | pruebas de Python y JS |
 | `data/` | base SQLite, token, espacio del copiloto (no versionado) |
 
@@ -94,7 +98,8 @@ Los datos se abren con `hoard_link.sqlkit.Database`: una conexión compartida, W
 ## Pruebas
 
 ```sh
-python -m unittest discover -s tests   # o: python -m pytest tests
+python -m unittest discover -s tests
+node --test "tests/*.test.mjs"
 ```
 
-Las pruebas del puente necesitan el paquete `mcp` y se omiten sin él.
+También puedes ejecutar las pruebas de Python con `python -m pytest tests` si tienes pytest. Las pruebas del puente stdio necesitan el paquete `mcp` y se omiten si no está instalado.
