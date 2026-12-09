@@ -16,13 +16,14 @@ test('the shipped analytics form sends raw dates and keeps late/error results di
   form.elements = Object.fromEntries(Object.entries({ project: 'fake', site_id: 'fake.invalid', date_range: 'custom', date_from: '2026-09-01', date_to: '2026-09-15', dimension: 'time:day' }).map(([name,value]) => [name,{ value }]));
   const nodes = { '#analytics-form': form, '#analytics-status': status, '#analytics-results': output, '#analytics-custom-dates': new Element(), '#analytics-date-note': new Element(), '#analytics-history': buttons[1] };
   const requests = [];
-  const window = {addEventListener() {}}, location = { pathname: '/', hash: '#analitica' };
+  const window = {addEventListener() {}}, location = { pathname: '/', hash: '' };
   const sandbox = vm.createContext({ window, location, console,
     document: { querySelector: key => nodes[key], createElement: () => new Element() },
     FormData: class { constructor(form) { this.entries = Object.entries(form.elements).filter(([,e]) => !e.disabled).map(([k,e]) => [k,e.value]); } [Symbol.iterator]() { return this.entries[Symbol.iterator](); } },
     fetch: (url,options) => new Promise(resolve => requests.push({ url, body: options?.body ? JSON.parse(options.body) : null, resolve })),
   });
   for (const name of ['copilot-context.js','analytics.js']) vm.runInContext(await fs.readFile(new URL('../static/' + name, import.meta.url),'utf8'),sandbox);
+  location.hash = '#analitica';
   const plain = x => JSON.parse(JSON.stringify(x));
   const flush = async () => { await new Promise(setImmediate); await new Promise(setImmediate); };
   const submit = () => form.onsubmit({ preventDefault() {} });
@@ -64,14 +65,15 @@ test('repeat preserves the full saved query, same-query retry and dedup identity
   const buttons=[new Element(),new Element()],form=new Element(),status=new Element(),output=new Element();
   form.elements=Object.fromEntries(Object.entries({project:'',site_id:'draft.invalid',date_range:'month',date_from:'2026-01-01',date_to:'2026-01-31',dimension:''}).map(([name,value])=>[name,{value}]));
   const nodes={'#analytics-form':form,'#analytics-status':status,'#analytics-results':output,'#analytics-custom-dates':new Element(),'#analytics-date-note':new Element(),'#analytics-history':buttons[1]};
-  const requests=[],handlers={},window={addEventListener:(name,fn)=>{handlers[name]=fn}},location={pathname:'/',hash:'#analitica'};
+  const requests=[],handlers={},window={addEventListener:(name,fn)=>{handlers[name]=fn}},location={pathname:'/',hash:''};
   const sandbox=vm.createContext({window,location,console,document:{querySelector:key=>nodes[key],createElement:()=>new Element()},FormData:class{constructor(f){this.entries=Object.entries(f.elements).filter(([,e])=>!e.disabled).map(([k,e])=>[k,e.value])}[Symbol.iterator](){return this.entries[Symbol.iterator]()}},fetch:(url,options)=>new Promise(resolve=>requests.push({url,body:options?.body?JSON.parse(options.body):null,resolve}))});
   for(const name of ['copilot-context.js','analytics.js'])vm.runInContext(await fs.readFile(new URL('../static/'+name,import.meta.url),'utf8'),sandbox);
+  location.hash = '#analitica';
   const saved={id:'source-id',project:'saved',observed_at:'2026-09-01T12:00:00Z',origin:'https://historical.invalid',query:{site_id:'saved.invalid',date_range:['2026-08-01','2026-08-31'],metrics:['visitors','pageviews','bounce_rate'],dimensions:['event:page','visit:country_name'],filters:[['contains','event:page',['/ño'],{case_sensitive:false}]],order_by:[['pageviews','desc']],pagination:{limit:3,offset:1}},response:{results:[{dimensions:['/ño','España'],metrics:[0,null,50]}],query:{site_id:'not-the-request.invalid'}}};
   const original=JSON.stringify(saved),flush=async()=>{await new Promise(setImmediate);await new Promise(setImmediate)};
   const resolve=async(index,value,ok=true)=>{requests[index].resolve({ok,json:async()=>value});await flush()};
   const all=root=>[root,...root.children.flatMap(all)],click=text=>all(output).find(e=>e.textContent===text).onclick();
-  buttons[1].onclick();await resolve(0,{snapshots:[saved]});click('Volver a consultar y guardar');
+  handlers.hashchange();await resolve(0,{snapshots:[saved]});click('Volver a consultar y guardar');
   const expected={...saved.query,project:'saved',page_size:3,offset:1};delete expected.pagination;
   assert.deepEqual(requests[1].body,expected);await resolve(1,{error:'Fallo antes de guardar'},false);
   assert.equal(form.elements.site_id.value,'draft.invalid');assert.equal(form.elements.project.value,'');

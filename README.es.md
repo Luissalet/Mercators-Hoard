@@ -40,7 +40,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 - [Formatos de paquete, formulario y destinos públicos](docs/website-publishing.md).
 
 **Analítica web**
-- **Ver consultas guardadas** compara las dos capturas compatibles más recientes del mismo proyecto, sitio, origen y consulta. Muestra los periodos, los valores y su diferencia por dimensión. Un valor ausente se muestra como «Sin dato». La API de histórico y `plausible_history` exponen la misma comparación.
+- Al entrar en **Analítica web** se carga el historial del proyecto. **Ver consultas guardadas** vuelve a cargarlo para el proyecto indicado. El historial compara las dos capturas compatibles más recientes del mismo proyecto, sitio, origen y consulta. Muestra los periodos, los valores y su diferencia por dimensión. Un valor ausente se muestra como «Sin dato». La API de histórico y `plausible_history` exponen la misma comparación.
 - Consulta la API Stats v2 de Plausible y guarda la consulta exacta, la respuesta, el origen y la hora. La API admite periodos relativos o un intervalo explícito (**Personalizado**), métricas, dimensiones, filtros anidados, orden y hasta 1000 filas por página. Las capturas guardadas se pueden exportar a JSON o volver a consultar con su consulta completa contra el origen configurado en ese momento. Los periodos relativos se evalúan de nuevo y las fechas fijas se conservan. Configura `PLAUSIBLE_API_KEY` en el entorno del servidor y, si procede, `PLAUSIBLE_URL` (por defecto `https://plausible.io`; los orígenes personalizados usan HTTPS o HTTP de bucle local). Mercator no instala scripts de seguimiento.
 
 **Clientes (CRM)**

@@ -21,7 +21,6 @@
   }
   form.addEventListener('input', invalidate);
   form.addEventListener('change', invalidate);
-  window.addEventListener('hashchange', () => { if (location.hash !== '#analitica') invalidate(); });
   syncDates();
   window.mercatorCopilot?.register('analytics', {
     context() {
@@ -185,4 +184,9 @@
   const history = () => work('history', submitted => request('/api/analytics/history?project=' + encodeURIComponent(submitted.project)));
   form.onsubmit = event => { event.preventDefault(); void work('query', async submitted => [await request('/api/analytics/query', submitted)]); };
   document.querySelector('#analytics-history').onclick = history;
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#analitica') void history();
+    else invalidate();
+  });
+  if (location.hash === '#analitica') void history();
 })();
