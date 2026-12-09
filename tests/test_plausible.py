@@ -32,3 +32,25 @@ def test_filters_ordering_and_pagination_are_preserved():
     assert query['filters']==filters and query['pagination']=={'limit':10,'offset':20}
     for bad in [[['is','time:day',['today']]],[['call','event:page',['anything']]]]:
         with pytest.raises(ValueError):stats.query_body({'site_id':'my.site','filters':bad})
+
+
+def test_saved_comparison_matches_dimensions_without_inventing_missing_values():
+    conn = sqlite3.connect(':memory:')
+    source = 'https://stats.example'
+    base = {'site_id': 'example.invalid', 'metrics': ['visitors'], 'dimensions': ['event:page']}
+    previous = stats.capture(conn, 'web', stats.query_body({**base, 'date_range': '7d'}), {'results': [
+        {'dimensions': ['/same'], 'metrics': [0]},
+        {'dimensions': ['/removed'], 'metrics': [9]},
+    ]}, source)
+    current = stats.capture(conn, 'web', stats.query_body({**base, 'date_range': '30d'}), {'results': [
+        {'dimensions': ['/added'], 'metrics': [6]},
+        {'dimensions': ['/same'], 'metrics': [4]},
+    ]}, source)
+    stats.capture(conn, 'web', stats.query_body(base), {'results': []}, 'https://other.example')
+
+    comparison = stats.list_snapshots(conn, 'web')['comparison']
+    assert comparison == {'before_id': previous['id'], 'after_id': current['id'], 'rows': [
+        {'dimensions': ['/added'], 'values': [{'before': None, 'after': 6, 'change': None}]},
+        {'dimensions': ['/same'], 'values': [{'before': 0, 'after': 4, 'change': 4}]},
+        {'dimensions': ['/removed'], 'values': [{'before': 9, 'after': None, 'change': None}]},
+    ]}

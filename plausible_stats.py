@@ -113,4 +113,41 @@ def capture(conn, project, body, response, origin):
 def list_snapshots(conn, project='', limit=20):
     ensure(conn)
     rows = conn.execute('SELECT id,project,observed_at,origin,query,response FROM plausible_snapshots WHERE (?="" OR project=?) ORDER BY rowid DESC LIMIT ?',(project,project,max(1,min(100,int(limit))))).fetchall()
-    return {'snapshots':[{'id':r[0],'project':r[1],'observed_at':r[2],'origin':r[3],'query':json.loads(r[4]),'response':json.loads(r[5])} for r in rows]}
+    snapshots = [{'id': r[0], 'project': r[1], 'observed_at': r[2], 'origin': r[3],
+                  'query': json.loads(r[4]), 'response': json.loads(r[5])} for r in rows]
+    return {'snapshots': snapshots, 'comparison': latest_comparison(snapshots)}
+
+
+def latest_comparison(snapshots):
+    """Compare the newest snapshot that has an earlier comparable observation."""
+    earlier = {}
+    pair = None
+    for snapshot in reversed(snapshots):
+        query = {key: value for key, value in snapshot['query'].items() if key != 'date_range'}
+        key = (snapshot['project'], snapshot['origin'], json.dumps(query, sort_keys=True))
+        if key in earlier:
+            pair = earlier[key], snapshot
+        earlier[key] = snapshot
+    if pair is None:
+        return None
+
+    before, after = pair
+    previous_rows = dimension_rows(before)
+    current_rows = dimension_rows(after)
+    rows = []
+    for key in dict.fromkeys((*current_rows, *previous_rows)):
+        previous = previous_rows.get(key)
+        current = current_rows.get(key)
+        dimensions = (current or previous)['dimensions']
+        values = []
+        for index in range(len(after['query']['metrics'])):
+            old = previous['metrics'][index] if previous else None
+            new = current['metrics'][index] if current else None
+            change = new - old if type(old) in (int, float) and type(new) in (int, float) else None
+            values.append({'before': old, 'after': new, 'change': change})
+        rows.append({'dimensions': dimensions, 'values': values})
+    return {'before_id': before['id'], 'after_id': after['id'], 'rows': rows}
+
+
+def dimension_rows(snapshot):
+    return {json.dumps(row['dimensions'], sort_keys=True): row for row in snapshot['response']['results']}

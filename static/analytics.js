@@ -34,6 +34,87 @@
     },
   });
   const node = (tag, text) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; };
+  const comparisonLang = /(?:^|[?&])lang=en(?:&|$)/.test(location.search || '') ? 'en' : 'es';
+  const comparisonLabels = {
+    es: { title: 'Comparar capturas guardadas', earlier: 'Anterior', later: 'Posterior', delta: 'Cambio', metric: 'Métrica',
+      scope: 'Últimas dos capturas comparables. Los valores corresponden a las filas guardadas.',
+      empty: 'Aún no hay dos capturas comparables del mismo proyecto, sitio, origen y consulta.',
+      noRows: 'Las dos capturas están vacías.', missing: 'Sin dato' },
+    en: { title: 'Compare saved snapshots', earlier: 'Earlier', later: 'Later', delta: 'Change', metric: 'Metric',
+      scope: 'Latest two comparable snapshots. Values come from the saved rows.',
+      empty: 'There are no two comparable snapshots for the same project, site, source and query yet.',
+      noRows: 'Both snapshots are empty.', missing: 'No data' },
+  }[comparisonLang];
+  const comparisonNumber = new Intl.NumberFormat(comparisonLang, {maximumFractionDigits: 8});
+
+  function displayValue(value, signed = false) {
+    if (value == null) return comparisonLabels.missing;
+    if (typeof value === 'number') return (signed && value > 0 ? '+' : '') + comparisonNumber.format(value);
+    if (typeof value === 'object') return JSON.stringify(value);
+    return String(value);
+  }
+
+  function displayPeriod(period) {
+    return Array.isArray(period) ? period.join(' – ') : period;
+  }
+
+  function showComparison(comparison, snapshots) {
+    const labels = comparisonLabels;
+    const panel = node('details');
+    panel.lang = comparisonLang;
+    panel.open = true;
+    panel.append(node('summary', labels.title));
+    if (!comparison) {
+      panel.append(node('p', labels.empty));
+      output.append(panel);
+      return;
+    }
+
+    const earlier = snapshots.find(snapshot => snapshot.id === comparison.before_id);
+    const later = snapshots.find(snapshot => snapshot.id === comparison.after_id);
+    if (!earlier || !later) return;
+    panel.append(node('p', labels.scope));
+    const sources = node('dl');
+    for (const [label, snapshot] of [[labels.earlier, earlier], [labels.later, later]]) {
+      const observed = new Date(snapshot.observed_at).toLocaleString(comparisonLang);
+      sources.append(node('dt', label), node('dd',
+        `${snapshot.project} · ${snapshot.query.site_id} · ${displayPeriod(snapshot.query.date_range)} · ${observed} · ${snapshot.origin}`));
+    }
+    panel.append(sources);
+    if (!comparison.rows.length) {
+      panel.append(node('p', labels.noRows));
+      output.append(panel);
+      return;
+    }
+
+    const table = node('table'), wrap = node('div');
+    wrap.className = 'table-wrap';
+    table.setAttribute('aria-label', labels.title);
+    const thead = node('thead'), head = node('tr');
+    for (const label of [...later.query.dimensions, labels.metric, labels.earlier, labels.later, labels.delta]) {
+      const title = node('th', label);
+      title.scope = 'col';
+      head.append(title);
+    }
+    thead.append(head);
+    const tbody = node('tbody');
+    for (const item of comparison.rows) {
+      item.values.forEach((value, index) => {
+        const row = node('tr');
+        row.append(...item.dimensions.map(dimension => node('td', displayValue(dimension))));
+        const metric = node('th', later.query.metrics[index]);
+        metric.scope = 'row';
+        row.append(metric, node('td', displayValue(value.before)), node('td', displayValue(value.after)),
+          node('td', displayValue(value.change, true)));
+        tbody.append(row);
+      });
+    }
+    table.append(thead, tbody);
+    wrap.append(table);
+    panel.append(wrap);
+    output.append(panel);
+  }
+
   async function request(path, body) {
     const response = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
     const data = await response.json(); if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`); return data;
@@ -50,9 +131,10 @@
     repeatDraft = snapshot;
     return work('repeat', async args => [await request('/api/analytics/query', args)], savedArgs(snapshot), snapshot);
   }
-  function show(rows) {
+  function show(rows, comparison) {
     output.replaceChildren();
     if (!rows.length) { output.append(node('p','No hay consultas guardadas.')); return; }
+    if (comparison !== undefined) showComparison(comparison, rows);
     for (const snapshot of rows) {
       const details = node('details'); details.open = rows.length === 1;
       details.append(node('summary',`${snapshot.project} · ${snapshot.query.site_id} · ${snapshot.observed_at}`));
@@ -78,11 +160,14 @@
     for (const button of form.querySelectorAll('button')) button.disabled = true;
     status.textContent = 'Consultando…';
     try {
-      const rows = await read(submitted);
+      const result = await read(submitted);
       if (id !== requestId || version !== revision) return;
-      show(rows);
+      const rows = mode === 'history' ? result.snapshots : result;
+      const comparison = mode === 'history' ? result.comparison : undefined;
+      show(rows, comparison);
       if (source) output.append(repeatInfo(source));
       applied = {mode, project: submitted.project, ...(source ? {source_snapshot_id: source.id} : {}), snapshots: rows.map(row => ({id: row.id, query: row.query, observed_at: row.observed_at, origin: row.origin}))};
+      if (comparison) applied.comparison = {before_id: comparison.before_id, after_id: comparison.after_id};
       status.textContent = mode === 'history' ? 'Consultas guardadas cargadas; hasta 20 últimas del proyecto.' : mode === 'repeat'
         ? rows[0].added ? 'Consulta repetida. Se ha guardado una captura distinta con el origen y la fecha indicados.' : 'Consulta repetida. Coincide con una captura existente: se conservan su ID y fecha originales, sin crear otro registro.'
         : 'Consulta completada y registrada.';
@@ -97,7 +182,7 @@
     }
     finally { if (id === requestId) for (const button of form.querySelectorAll('button')) button.disabled = false; }
   }
-  const history = () => work('history', async submitted => (await request('/api/analytics/history?project=' + encodeURIComponent(submitted.project))).snapshots);
+  const history = () => work('history', submitted => request('/api/analytics/history?project=' + encodeURIComponent(submitted.project)));
   form.onsubmit = event => { event.preventDefault(); void work('query', async submitted => [await request('/api/analytics/query', submitted)]); };
   document.querySelector('#analytics-history').onclick = history;
 })();

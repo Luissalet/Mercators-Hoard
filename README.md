@@ -40,6 +40,7 @@ Mercator brings project figures together in a local dashboard. It stores records
 - [Package formats, forms and public destinations](docs/website-publishing.md).
 
 **Web analytics**
+- **Ver consultas guardadas** compares the latest two compatible snapshots for the same project, site, origin and query. It shows both periods, the values and the change for each dimension. Missing values appear as “No data” in the English comparison. The history API and `plausible_history` expose the same comparison.
 - Queries the Plausible Stats API v2 and saves the exact query, response, origin and time. The API supports relative periods or an explicit date range (**Personalizado**), metrics, dimensions, nested filters, ordering and up to 1000 rows per page. Saved snapshots can be exported as JSON or rerun with the full stored query against the currently configured origin. Relative periods are evaluated again and fixed dates are kept. Set `PLAUSIBLE_API_KEY` in the server environment and optionally `PLAUSIBLE_URL` (defaults to `https://plausible.io`; custom origins use HTTPS or loopback HTTP). Mercator does not install a tracking script.
 
 **Customers (CRM)**
