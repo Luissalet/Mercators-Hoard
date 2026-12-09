@@ -22,8 +22,11 @@ test('company identity scopes native reads and an input change discards pending 
   fetch:url=>new Promise(resolve=>pending.push({url,resolve}))};
   vm.createContext(sandbox);
   const source=readFileSync(new URL('../static/crm.js',import.meta.url),'utf8');
-  vm.runInContext(source.replace('  void work(load);', '  window.review={companyScope};'),sandbox);
+  vm.runInContext(source.replace(/\}\)\(\);\s*$/, 'window.review={companyScope};\n})();'),sandbox);
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  pending.shift().resolve({ok:true,json:async()=>({deals:[],companies:[],deal_total:0,company_total:0})});
+  pending.shift().resolve({ok:true,json:async()=>({note:'Initial summary',currencies:{}})});
+  await flush();
   sandbox.window.review.companyScope({id:'company-A',name:'Homonym'});
   assert.equal(pending.length,2);
   for(const request of pending) {
