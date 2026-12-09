@@ -1,0 +1,115 @@
+"""Three family pieces on Mercator's standard-library server: «related across the family» for one publication,
+«family links» and the routes both need.
+
+The vendored package (``hoard_link.fam_related``, ``hoard_link.fam_open``) installs these routes on FastAPI apps.
+Mercator serves with ``http.server``, so :func:`get` and :func:`post_open` answer them for ``mercator.Handler``,
+behind its request guard.
+
+Rules of «related» here:
+
+* **Only a stored publication can be asked about**, by its URI (``hoard://mercator/post/<id>``). The question is
+  built on the server from the record: its title, cut to :data:`TITLE_CHARS`. The caption, the hashtags, the notes,
+  the media reference, the address and every figure stay in the app. Whatever ``title`` or ``text`` the page sends is
+  ignored. A publication without a title asks nothing.
+* **The CRM is never asked about**: companies, opportunities and their activity are refused
+  (``reason: "declined"``), and so is every URI that is not a publication of this app.
+* **The scope is imposed**: the ``work`` sphere, the one the CRM's agenda items already use. The page's ``scope``
+  parameter is ignored and Mercator's own items are left out of the answer.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable, Optional
+from urllib.parse import unquote
+
+from hoard_link import fam_open, fam_related
+from hoard_link.related_element import RELATED_JS
+from hoard_link.uri_links_element import URI_LINKS_JS
+
+APP = "mercator"
+SCOPE = {"sphere": "work"}
+POST_PREFIX = "hoard://mercator/post/"
+CRM_PREFIX = "hoard://mercator/crm/"
+TITLE_CHARS = 120
+
+RELATED_PATH = fam_related.RELATED_PATH
+RELATED_OPEN_PATH = fam_related.RELATED_PATH + fam_related.OPEN_SUFFIX
+RELATED_SCRIPT_PATH = fam_related.SCRIPT_PATH
+OPEN_PATH = fam_open.OPEN_PATH
+DESCRIBE_PATH = fam_open.OPEN_PATH + fam_open.DESCRIBE_SUFFIX
+LINKS_SCRIPT_PATH = fam_open.SCRIPT_PATH
+GET_PATHS = frozenset({RELATED_PATH, RELATED_OPEN_PATH, RELATED_SCRIPT_PATH, OPEN_PATH, DESCRIBE_PATH, LINKS_SCRIPT_PATH})
+
+JSON_TYPE = "application/json; charset=utf-8"
+SCRIPT_TYPE = "text/javascript; charset=utf-8"
+
+ReadPost = Callable[[int], Optional[dict]]
+
+
+def post_uri(post_id: Any) -> str:
+    return f"{POST_PREFIX}{post_id}"
+
+
+def post_id_of(uri: Any) -> Optional[int]:
+    """The publication a URI names, or None (another app, another kind, a malformed id)."""
+    text = str(uri or "").strip().split("#", 1)[0]
+    if not text.startswith(POST_PREFIX):
+        return None
+    ident = unquote(text[len(POST_PREFIX):])
+    return int(ident) if ident.isascii() and ident.isdigit() and len(ident) <= 12 else None
+
+
+def question_for(read_post: ReadPost, uri: Any) -> Optional[dict[str, Any]]:
+    """``{"uri", "title"}`` for a stored publication (only its title, cut), or None when there is nothing this app
+    lets anyone ask about."""
+    post_id = post_id_of(uri)
+    post = read_post(post_id) if post_id is not None else None
+    if not post:
+        return None
+    title = " ".join(str(post.get("title") or "").split())[:TITLE_CHARS].rstrip()
+    return {"uri": post_uri(post["id"]), "title": title or None}
+
+
+def related_answer(read_post: ReadPost, query: dict[str, str]) -> dict[str, Any]:
+    uri = query.get("uri") or ""
+    if str(uri).strip().startswith(CRM_PREFIX):
+        return fam_related.declined("crm")
+    asked = question_for(read_post, uri)
+    if asked is None:
+        return fam_related.declined("not_a_publication")
+    try:
+        limit = int(query.get("limit") or fam_related.DEFAULT_LIMIT)
+    except ValueError:
+        limit = fam_related.DEFAULT_LIMIT
+    return fam_related.related(uri=asked["uri"], title=asked["title"], text=None, scope=SCOPE, exclude_app=APP, limit=limit)
+
+
+def get(path: str, query: dict[str, str], read_post: ReadPost) -> tuple[int, Any, str]:
+    """``(status, body, content type)`` for one of :data:`GET_PATHS`; ``body`` is a dict (JSON) or the script's text."""
+    if path == RELATED_SCRIPT_PATH:
+        return 200, RELATED_JS, SCRIPT_TYPE
+    if path == LINKS_SCRIPT_PATH:
+        return 200, URI_LINKS_JS, SCRIPT_TYPE
+    if path == RELATED_PATH:
+        return 200, related_answer(read_post, query), JSON_TYPE
+    if path == RELATED_OPEN_PATH:
+        return 200, fam_related.open_target(query.get("uri") or None, query.get("locator") or None), JSON_TYPE
+    uri = query.get("uri") or ""
+    if fam_open.parse(uri) is None:
+        return 400, {"ok": False, "reason": "bad_uri"}, JSON_TYPE
+    if path == DESCRIBE_PATH:
+        return 200, fam_open.describe(uri), JSON_TYPE
+    body = fam_open.open_target(uri, query.get("locator") or None, full=True)
+    return (400 if body.get("reason") == "bad_uri" else 200), body, JSON_TYPE
+
+
+def post_open(payload: Any) -> tuple[int, dict[str, Any]]:
+    """``POST /api/family/open {uri, locator?, start?, mode?}``: the hub opens the item in its app's window. Only a
+    JSON ``true`` in ``start`` starts a stopped app."""
+    if not isinstance(payload, dict):
+        return 400, {"ok": False, "reason": "bad_request"}
+    start = payload.get("start") is True
+    body = fam_open.open_in_app(payload.get("uri"), payload.get("locator"), start=start,
+                                mode="browser" if payload.get("mode") == "browser" else "window",
+                                timeout_s=fam_open.START_TIMEOUT_S if start else 3.0)
+    return int(body.get("status") or 200), body

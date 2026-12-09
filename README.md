@@ -75,6 +75,12 @@ Large agent results can be shortened to around 20 000 bytes. Look for `truncated
 
 Events include `mercator.post.scheduled`, `mercator.post.published`, `mercator.post.drafted` and `mercator.sales.imported` (includes `batch` when new sales are added). `GET /api/family/agenda` uses the same bearer token and includes scheduled posts (`publish`) and dated follow-ups for open opportunities (`followup`).
 
+**Open by URI.** The manifest's `x-family.open` gives three kinds of item an address of their own, so the Hub opens the exact record instead of the home page: `hoard://mercator/post/<id>` opens `/publicacion#post-<id>`, and `hoard://mercator/crm/company/<id>` and `hoard://mercator/crm/deal/<id>` open `/?crm=company-<id>#crm` and `/?crm=deal-<id>#crm`. Catalogue products, sales and CRM activities have no page of their own and open the home page.
+
+**Related across the family.** The editor of a saved publication shows what other apps know about it. The server builds the question from the stored record: the publication's title, cut to 120 characters. The text, hashtags, notes, media reference, address and figures stay in Mercator, and whatever title or text a page sends is ignored. The scope is always the `work` sphere and Mercator's own items are left out. A publication without a title asks nothing. CRM records are never asked about: the route refuses them (`reason: "declined"`), like every URI that is not a stored publication.
+
+**Family links.** A `hoard://` reference shown as text becomes a link that opens the item in the app that owns it: the media reference of a publication and the source reference of a CRM activity. The label asks the central memory for the title of that one URI (`GET /api/family/open/describe`); opening goes through the Hub. Routes: `GET /api/family/related`, `GET /api/family/related/open`, `GET` and `POST /api/family/open`, `GET /api/family/open/describe` and the two scripts (`/api/family/related.js`, `/api/family/uri-links.js`), all behind the same request guard as the rest of the API (`mercator_links.py`).
+
 **Ask Faustus.** The Faustus icon opens the shared copilot on the dashboard, the publication page and Websites. On the dashboard and publication page, the panel receives the current view and, where available, record identifiers and unsaved editor fields. A completed turn refreshes saved lists and metrics without discarding open edits. Faustus keeps the chats, drafts, model calls and tools. Mercator persists a stable copilot identity in `data/copilot-space-id` by default. See [docs/copilot.md](docs/copilot.md).
 
 **Skills.** The manifest requests `catalogue-and-sales-metrics`, `measured-improvement` and `deployment-patterns` from the family library. When the local shelf has entries, the stdio bridge adds `skills_list`, `skill_read`, `skills_library` and `skills_assign`. Set `HOARD_SKILLS=0` to disable these bridge tools.
@@ -83,7 +89,7 @@ Events include `mercator.post.scheduled`, `mercator.post.published`, `mercator.p
 
 | Path | Contents |
 |---|---|
-| `mercator.py`, `mercator_family.py` | server and family integration |
+| `mercator.py`, `mercator_family.py`, `mercator_links.py` | server, family integration, and the related, link and open routes |
 | `agent_tools.py`, `mcp_server.py` | tools and stdio bridge |
 | `crm.py`, `publishing.py`, `post_csv.py`, `calendar_export.py`, `cults_catalog.py`, `plausible_stats.py` | CRM, publication, CSV import, calendar export, catalogue, Plausible |
 | `website_publishing.py`, `website_forms.py` | local website hosting and form inbox |

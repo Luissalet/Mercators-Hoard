@@ -291,6 +291,23 @@ function showMedia(post) {
     else if (["mp4", "webm", "mov", "m4v"].includes(ext)) { const video = el("video"); video.src = url; video.controls = true; video.preload = "metadata"; box.append(video); }
     else box.append(el("p", "ref", ref));
   } else box.append(el("p", "ref", ref.startsWith("hoard://") ? `Referencia de otra app: ${ref}` : "La vista previa aparece al guardar."));
+  // «Family links»: a reference to another app's item becomes a link that opens it there.
+  window.hoardLinks?.enhance(box, {lang: "es"});
+}
+
+// «Related across the family»: only a saved publication is asked about, by its URI. The server builds the question
+// from the stored title; nothing of the form (text, notes, media) is sent.
+function showRelated(post) {
+  const box = $("#post-related-box"), related = $("#post-related");
+  if (!box || !related) return;
+  // The panel only takes room once its script has loaded (a server without the route shows nothing).
+  const ready = Boolean(window.customElements?.get("hoard-related"));
+  box.hidden = !post || !ready;
+  if (post) related.setAttribute("uri", `hoard://mercator/post/${post.id}`);
+  else related.removeAttribute("uri");
+  if (post && !ready) window.customElements?.whenDefined("hoard-related").then(() => {
+    if (state.editing?.id === post.id && $("#editor").open) box.hidden = false;
+  });
 }
 
 function openEditor(post, preset, origin) {
@@ -322,7 +339,7 @@ function openEditor(post, preset, origin) {
   $("#compare-result").hidden = true;
   $(".metric-comparison").removeAttribute("aria-busy");
   $("#compare-message").textContent = "Cargando lecturas…";
-  updateCounters(); showMedia(post);
+  updateCounters(); showMedia(post); showRelated(post);
   if (post) loadMetrics(post.id);
   if (!$("#editor").open) $("#editor").showModal();
   if (post) history.replaceState(null, "", "#post-" + post.id);

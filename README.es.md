@@ -75,6 +75,12 @@ Las respuestas grandes para agentes se pueden recortar a unos 20 000 bytes. El c
 
 Los eventos incluyen `mercator.post.scheduled`, `mercator.post.published`, `mercator.post.drafted` y `mercator.sales.imported` (incluye `batch` cuando se añaden ventas). `GET /api/family/agenda` usa el mismo token bearer e incluye las publicaciones programadas (`publish`) y los seguimientos con fecha de las oportunidades abiertas (`followup`).
 
+**Abrir por URI.** `x-family.open` del manifiesto da dirección propia a tres tipos de elemento, de modo que el Hub abre el registro exacto y no la portada: `hoard://mercator/post/<id>` abre `/publicacion#post-<id>`, y `hoard://mercator/crm/company/<id>` y `hoard://mercator/crm/deal/<id>` abren `/?crm=company-<id>#crm` y `/?crm=deal-<id>#crm`. Los productos del catálogo, las ventas y las actividades del CRM no tienen página propia y abren la portada.
+
+**Relacionado en la familia.** El editor de una publicación guardada muestra lo que otras aplicaciones saben de ella. El servidor construye la consulta con el registro guardado: el título de la publicación, cortado a 120 caracteres. El texto, los hashtags, las notas, la referencia del medio, la dirección y las cifras no salen de Mercator, y se ignora el título o el texto que envíe una página. El ámbito es siempre la esfera `work` y los elementos del propio Mercator quedan fuera. Una publicación sin título no pregunta nada. Sobre los registros del CRM no se pregunta nunca: la ruta los rechaza (`reason: "declined"`), igual que cualquier URI que no sea una publicación guardada.
+
+**Enlaces de la familia.** Una referencia `hoard://` mostrada como texto se convierte en un enlace que abre el elemento en la aplicación que lo guarda: la referencia del medio de una publicación y la referencia de origen de una actividad del CRM. La etiqueta pide a la memoria central el título de esa única URI (`GET /api/family/open/describe`); la apertura pasa por el Hub. Rutas: `GET /api/family/related`, `GET /api/family/related/open`, `GET` y `POST /api/family/open`, `GET /api/family/open/describe` y los dos scripts (`/api/family/related.js`, `/api/family/uri-links.js`), todas tras la misma protección de peticiones que el resto de la API (`mercator_links.py`).
+
 **Consultar desde Faustus.** El icono de Faustus abre el copiloto compartido en el panel, en Publicación y en Webs. En el panel y en Publicación, el copiloto recibe la vista actual y, cuando están disponibles, los identificadores de los registros y los campos sin guardar. Al terminar un turno se actualizan las listas y las métricas guardadas y se conservan los cambios abiertos. Faustus conserva los chats, los borradores, las llamadas al modelo y las herramientas. Mercator guarda un identificador estable del copiloto en `data/copilot-space-id` por defecto. Véase [docs/copilot.md](docs/copilot.md).
 
 **Skills.** El manifiesto solicita `catalogue-and-sales-metrics`, `measured-improvement` y `deployment-patterns` a la biblioteca de la familia. Cuando hay skills disponibles en la colección local, el puente stdio añade `skills_list`, `skill_read`, `skills_library` y `skills_assign`. Usa `HOARD_SKILLS=0` para desactivar estas herramientas del puente.
@@ -83,7 +89,7 @@ Los eventos incluyen `mercator.post.scheduled`, `mercator.post.published`, `merc
 
 | Ruta | Contenido |
 |---|---|
-| `mercator.py`, `mercator_family.py` | servidor e integración con la familia |
+| `mercator.py`, `mercator_family.py`, `mercator_links.py` | servidor, integración con la familia y rutas de relacionado, enlaces y apertura |
 | `agent_tools.py`, `mcp_server.py` | herramientas y puente stdio |
 | `crm.py`, `publishing.py`, `post_csv.py`, `calendar_export.py`, `cults_catalog.py`, `plausible_stats.py` | CRM, publicación, importación CSV, exportación de calendario, catálogo, Plausible |
 | `website_publishing.py`, `website_forms.py` | alojamiento local y buzón de formularios |

@@ -178,6 +178,8 @@
         li.append(dates);
         if(activity.kind==='change'){const details=node('details');details.append(node('summary','Cambio registrado'),node('pre',JSON.stringify(JSON.parse(activity.note),null,2)));li.append(details);}else li.append(node('p',activity.note),node('small',activity.source_ref));history.append(li);
       }editor.append(history);
+      // «Family links»: the source references of the activity open in the app that owns them.
+      window.hoardLinks?.enhance(history, {lang: 'es'});
     }
     if(focus) {
       const input=editor.querySelectorAll('form')[focus.index]?.elements.namedItem(focus.name);
@@ -195,4 +197,10 @@
   $('#crm-next').onclick=()=>{offset+=50;void work(load);};
   for(const format of ['json','csv'])$('#crm-export-'+format).onclick=()=>void work(async()=>{const data=await request('/api/crm/export?'+query());const payload=format==='csv'?'\ufeff'+data.csv:JSON.stringify(data,null,2),url=URL.createObjectURL(new Blob([payload],{type:format==='csv'?'text/csv;charset=utf-8':'application/json'})),a=node('a');a.href=url;a.download='mercator-crm.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   void work(load);
+  // Open by URI: /?crm=deal-<id>#crm (or company-<id>) opens that record once the first listing is in.
+  const linked = new URLSearchParams(location.search || '').get('crm')?.match(/^(company|deal)-([a-f0-9]{32})$/);
+  if (linked) (async () => {
+    while (busy) await new Promise(resolve => setTimeout(resolve, 50));
+    void work(() => edit(linked[1], linked[2]));
+  })();
 })();

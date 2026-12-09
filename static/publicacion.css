@@ -116,3 +116,5 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .comparison-table .decrease{color:var(--red)}
 .metric-comparison[aria-busy="true"] #compare-result{opacity:.55}
 @media(max-width:600px){.comparison-readings{grid-template-columns:1fr}.compare-form button{flex:1}.compare-form label{flex-basis:100%}}
+.post-related{border-top:1px solid var(--line);padding:1.2rem 1.3rem}
+.post-related[hidden]{display:none}

@@ -12,6 +12,8 @@
   <script src="/copilot-context.js" defer></script>
   <script src="/publication-draft.js" defer></script>
   <script src="/publicacion.js" defer></script>
+  <script type="module" src="/api/family/related.js"></script>
+  <script type="module" src="/api/family/uri-links.js"></script>
 </head>
 <body>
   <div class="shell">
@@ -159,6 +161,9 @@
         </form>
         <p id="metric-message" class="form-message" role="status"></p>
       </section>
+      <div id="post-related-box" class="post-related" hidden>
+        <hoard-related id="post-related" lang="es" limit="6"></hoard-related>
+      </div>
     </div>
   </dialog>
 

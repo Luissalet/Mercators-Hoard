@@ -30,6 +30,7 @@ if __name__ == "__main__":  # modules that ``import mercator`` must get this run
 import cults_catalog
 import crm
 import mercator_family
+import mercator_links
 import post_csv
 import publishing
 import website_publishing
@@ -534,6 +535,15 @@ def publishing_meta() -> dict:
             "statuses": list(publishing.STATUSES), "presets": list(post_csv.PRESET_MARKERS)}
 
 
+def post_for_links(post_id: int) -> dict | None:
+    """The stored publication «related across the family» builds its question from; None when there is none."""
+    try:
+        with reading() as conn:
+            return publishing.get_post(conn, post_id, metrics=False)
+    except ValueError:
+        return None
+
+
 def post_media_file(post_id: int) -> tuple[Path, str] | None:
     """The image or video a post's ``media_ref`` points to, when it is an absolute local file of a servable type."""
     with reading() as conn:
@@ -708,6 +718,12 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(401, {"ok": False, "error": "a family bearer token is required", "items": []})
                 else:
                     self._json(200, mercator_family.agenda(agenda_provider, query.get("from"), query.get("to"), query.get("sphere", "")))
+            elif path in mercator_links.GET_PATHS:
+                code, answer, content_type = mercator_links.get(path, query, post_for_links)
+                if isinstance(answer, dict):
+                    self._json(code, answer)
+                else:
+                    self._reply(code, answer.encode("utf-8"), content_type)
             elif path == "/icon.svg":
                 self._reply(200, (ROOT / "icon.svg").read_bytes(), "image/svg+xml")
             elif path == "/app-icon.png":
@@ -763,6 +779,13 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/agent/call":
             self._post_agent_call()
+            return
+        if path == mercator_links.OPEN_PATH:
+            try:
+                payload = self._body()
+            except ValueError:
+                payload = None
+            self._json(*mercator_links.post_open(payload))
             return
         website_routes = {"/api/websites/publish": "website_publish",
                           "/api/websites/unpublish": "website_unpublish",
