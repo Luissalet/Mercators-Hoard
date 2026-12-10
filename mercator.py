@@ -811,7 +811,7 @@ class Handler(BaseHTTPRequestHandler):
         routes = {"/api/refresh", "/api/sales/import", "/api/posts", "/api/posts/delete", "/api/posts/schedule", "/api/posts/publish",
                   "/api/posts/metrics", "/api/posts/metrics/compare", "/api/posts/from-media", "/api/posts/share-card",
                   "/api/posts/import/preview", "/api/posts/import", "/api/posts/caption", "/api/catalog/from-vulcan", "/api/analytics/query",
-                  "/api/crm/company", "/api/crm/deal", "/api/crm/activity", "/api/crm/patch"}
+                  "/api/crm/company", "/api/crm/deal", "/api/crm/activity", "/api/crm/patch", "/api/crm/share-followup"}
         if path not in routes:
             self._json(404, {"error": "No encontrado"})
             return
@@ -852,7 +852,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/crm/patch':
                 result = agent_tools.call_tool("crm_patch", body, cap=False)
             elif path.startswith('/api/crm/'):
-                name = {"/api/crm/company": "crm_company_save", "/api/crm/deal": "crm_deal_save", "/api/crm/activity": "crm_activity_add"}[path]
+                name = {"/api/crm/company": "crm_company_save", "/api/crm/deal": "crm_deal_save",
+                        "/api/crm/activity": "crm_activity_add", "/api/crm/share-followup": "crm_share_followup"}[path]
                 result = agent_tools.call_tool(name, body, cap=False)
             else:
                 result = agent_tools.call_tool("catalog_from_vulcan", body, cap=False)

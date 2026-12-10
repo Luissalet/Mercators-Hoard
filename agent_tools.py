@@ -380,6 +380,26 @@ def _crm_from_submission(args):
     return {**result, "created": created}
 
 
+def _crm_share_followup(args):
+    deal = _store(lambda c: crm.get(c, "deal", args["id"]), write=False)
+    if not deal["next_action"]:
+        raise ValueError("Save the follow-up action first.")
+    fields = {"direction": "i_owe", "text": deal["next_action"], "source_kind": "manual", "source_ref": deal["ref"]}
+    if deal["due_on"]:
+        fields["due"] = deal["due_on"]
+    contact = mercator_links.fam_open.parse(deal.get("people_ref"))
+    if contact and contact["app"] == "people" and contact["kind"] == "person":
+        fields["person"] = contact["id"]
+    reply = mercator_family.call("people", "commitment_add", fields, timeout=8)
+    result = reply.get("result") or {}
+    commitment = result.get("commitment") or {}
+    if not reply.get("ok") or not commitment.get("id"):
+        return {"ok": False, "error": reply.get("error") or result.get("error") or "Commitment unavailable"}
+    ref = f"hoard://people/commitment/{commitment['id']}"
+    mercator_family.link_ref(deal["ref"], ref, "related", from_label=deal["title"], to_label=deal["next_action"])
+    return {"ok": True, "ref": ref, "created": bool(result.get("created")), "due": commitment.get("due")}
+
+
 def _crm_patch(args):
     return _crm_result(args['kind'], _store(lambda c: crm.patch(
         c, args['kind'], args['id'], args['fields'])))
@@ -394,6 +414,9 @@ TOOLS.extend([
      "inputSchema": _schema({"slug": STRING, "source": STRING, "reference": STRING, "company_id": STRING},
                             ["slug", "source", "reference", "company_id"]),
      "annotations": _ann(False, True), "run": _crm_from_submission},
+    {"name": "crm_share_followup", "description": "Record an existing deal action as a commitment in the contacts app.",
+     "inputSchema": _schema({"id": STRING}, ["id"]),
+     "annotations": _ann(False, True), "run": _crm_share_followup},
     {"name": "crm_company_save", "description": "Crear o editar una empresa/cliente con proyecto, responsable y referencia People (write).\nPara editar: id y expected_revision.",
      "inputSchema": _schema({**CRM_COMMON, "name": STRING, "segment": STRING}), "annotations": _ann(False, False), "run": lambda a: _crm_save('company', a)},
     {"name": "crm_deal_save", "description": "Crear o editar una oportunidad comercial: IA, desarrollo o encargo 3D (write).\nEtapas, importe estimado, probabilidad del propietario y próxima acción. Editar requiere expected_revision; ganado no es cobrado.",

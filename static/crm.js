@@ -176,6 +176,31 @@
     const actions=node('div');actions.className='crm-actions';const save=node('button','Guardar'),cancel=node('button','Cerrar editor');save.type='submit';save.className='primary';cancel.type='button';cancel.onclick=()=>{editor.hidden=true;editor.replaceChildren();};actions.append(save,cancel);
     if(kind==='company'&&id){const related=node('button','Ver sus oportunidades');related.type='button';related.onclick=()=>companyScope({id:row.id,name:row.name});actions.append(related);}
     if (id && row.ref && family) actions.append(family.copyButton(row.ref));
+    if (kind === 'deal' && id && row.next_action && family) {
+      const english = family.language === 'en';
+      const button = node('button', english ? 'Record saved action as a commitment' : 'Anotar la acción guardada como compromiso');
+      const status = node('p');
+      status.lang = button.lang = family.language;
+      status.setAttribute('role', 'status');
+      button.type = 'button';
+      button.onclick = async () => {
+        button.disabled = true;
+        status.textContent = english ? 'Recording commitment…' : 'Anotando compromiso…';
+        try {
+          const result = await request('/api/crm/share-followup', {id});
+          const link = node('a', english ? 'Open commitment in People' : 'Abrir compromiso en People');
+          link.href = result.ref;
+          link.dataset.hoardUri = result.ref;
+          status.replaceChildren(link);
+          family.enhance(status, {describe: false});
+        } catch {
+          status.textContent = english ? 'Could not record the commitment. Try again.' : 'No se ha podido anotar el compromiso. Reintenta.';
+        } finally {
+          button.disabled = false;
+        }
+      };
+      actions.append(button, status);
+    }
     form.append(actions);
     formBaseline = values(form);
     for (const [key,value] of Object.entries(pending)) {

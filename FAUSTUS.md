@@ -23,6 +23,8 @@ En una publicación programada o publicada, «Relacionado» consulta la memoria 
 
 `crm_summary` y `GET /api/crm/summary` añaden `followups` con los vencidos, los de hoy, los próximos siete días y los que aún no tienen fecha. Cada grupo devuelve su recuento y las diez primeras oportunidades abiertas tras aplicar los filtros. `crm_patch` cambia `due_on` de una oportunidad existente.
 
+`crm_share_followup`, o `POST /api/crm/share-followup`, registra un compromiso en People con la acción guardada, la fecha y el contacto de la oportunidad. El destino devuelve la referencia del compromiso y deduplica la misma acción de origen.
+
 ## Cola de publicaciones
 
 `posts_queue` y `GET /api/posts/queue` devuelven los recuentos y las primeras diez fichas de cada grupo de la cola. Incluyen el estado de la programación y las direcciones de las publicaciones. Las fechas sin hora vencen al terminar ese día.

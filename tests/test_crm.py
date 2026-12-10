@@ -167,6 +167,16 @@ class CRMTests(unittest.TestCase):
         self.assertEqual(first['deal']['source_ref'], source)
         self.assertEqual(first['deal']['title'], 'Demonstration')
 
+    def test_share_followup_sends_the_saved_action_and_returns_the_destination(self):
+        deal = self.deal(next_action='Review the example', due_on='2030-01-02', people_ref='hoard://people/person/example')
+        reply = {'ok': True, 'result': {'created': True, 'commitment': {'id': 'example', 'due': '2030-01-02'}}}
+        with patch.object(mercator_family, 'call', return_value=reply) as call, patch.object(mercator_family, 'link_ref') as link:
+            answer = agent_tools.call_tool('crm_share_followup', {'id': deal['id']})
+        self.assertEqual(answer['ref'], 'hoard://people/commitment/example')
+        self.assertEqual(call.call_args.args[2], {'direction': 'i_owe', 'text': 'Review the example', 'source_kind': 'manual',
+                                                 'source_ref': deal['ref'], 'due': '2030-01-02', 'person': 'example'})
+        self.assertEqual(link.call_args.args[:2], (deal['ref'], answer['ref']))
+
     def test_migration_preserves_previous_sales_and_publications(self):
         from hoard_link.sqlkit import Database
         import publishing

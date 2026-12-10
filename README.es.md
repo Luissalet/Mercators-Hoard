@@ -50,6 +50,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 
 **Clientes (CRM)**
 - **Seguimientos** agrupa las oportunidades abiertas vencidas, de hoy, de los próximos siete días y sin fecha. Los filtros de Clientes delimitan los grupos. Pulsa una oportunidad para saltar a su fecha de seguimiento.
+- **Anotar la acción guardada como compromiso** crea el compromiso en People con la fecha y el contacto si figuran en la oportunidad. Al terminar puedes abrir el compromiso desde el resultado.
 - Empresas y oportunidades (etapas: lead, qualified, proposal, negotiation, won, lost, archived) de encargos de IA, desarrollo y 3D, con proyecto, responsable y referencias; filtro por proyecto, responsable, etapa y texto. **Ver sus oportunidades** limita lista, resumen y exportaciones a una empresa.
 - Historial de interacciones por oportunidad: una fecha/hora ISO opcional con zona explícita se guarda como `observed_at`, aparte de la hora de registro. Anota una interacción que ocurrió; no envía nada.
 - Resumen por etapa y moneda (estimaciones del responsable; ganado no es cobrado) y exportación JSON/CSV. Una oportunidad abierta con fecha de seguimiento aparece en la agenda familiar con su próxima acción o su título.

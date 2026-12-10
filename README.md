@@ -50,6 +50,7 @@ Mercator brings project figures together in a local dashboard. It stores records
 
 **Customers (CRM)**
 - **Follow-ups** groups open deals by overdue, today, next seven days and no date. It uses the current CRM filters. Selecting a deal opens it at its follow-up date.
+- **Record saved action as a commitment** creates the commitment in People with the due date and contact from the deal, when available. The result links to the commitment.
 - Companies and opportunities (stages: lead, qualified, proposal, negotiation, won, lost, archived) for AI, development and 3D commissions, with project, owner and references; filter by project, owner, stage and text. **Ver sus oportunidades** scopes the list, summary and exports to one company.
 - Interaction history per opportunity: an optional ISO date/time with explicit zone is stored as `observed_at`, separately from the entry time. It logs an interaction that happened; it sends nothing.
 - Summary by stage and currency (owner estimates; won is not collected cash) and JSON/CSV export. An open opportunity with a follow-up date appears in the family agenda under its next action or title.
