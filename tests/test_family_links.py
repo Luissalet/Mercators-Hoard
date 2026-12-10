@@ -27,6 +27,7 @@ SECRETS = ("zenobia", "quarteroni", "caption-only", "notes-only", "hashtagonly",
 # (uri, locator, path expected under the app's address)
 CASES = [
     ("hoard://mercator/post/41", None, "/publicacion#post-41"),
+    ("hoard://mercator/post/41", "metrics", "/publicacion?view=metrics#post-41"),
     ("hoard://mercator/sale-batch/imp-20261209091801123456-abcdef", None, "/?batch=imp-20261209091801123456-abcdef#ventas"),
     ("hoard://mercator/website/example-site", None, "/websites?site=example-site"),
     ("hoard://mercator/submission/example-site/submissions/demo-001", None,

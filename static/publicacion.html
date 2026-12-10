@@ -74,6 +74,7 @@
           <h2 id="post-detail-title" tabindex="-1"></h2>
           <div class="post-detail-actions">
             <button type="button" class="ghost" id="post-detail-edit"></button>
+            <button type="button" class="ghost" id="post-detail-metrics"></button>
             <button type="button" class="ghost" id="post-share-card" hidden></button>
             <button type="button" class="ghost" id="post-detail-close"></button>
           </div>
@@ -84,6 +85,17 @@
           <h3 id="campaign-title">Origen y revisiones</h3>
           <p id="campaign-status" role="status"></p>
           <div id="campaign-origin"></div>
+          <details id="campaign-revision">
+            <summary data-campaign-en="Link a creative revision">Vincular una revisión creativa</summary>
+            <form id="campaign-revision-form" class="campaign-form">
+              <label><span data-campaign-en="Creative address">Dirección de la pieza</span><input name="uri" required></label>
+              <label><span data-campaign-en="Revision">Revisión</span><input name="revision" required></label>
+              <label><span data-campaign-en="Locator (optional)">Localizador (opcional)</span><input name="locator"></label>
+              <label><span data-campaign-en="Effective from">Vigente desde</span><input name="effective_at" type="datetime-local" required></label>
+              <button type="submit" class="ghost" data-campaign-en="Save revision">Guardar revisión</button>
+            </form>
+            <p id="campaign-revision-status" role="status"></p>
+          </details>
         </section>
         <p id="post-share-status" role="status" hidden></p>
         <p id="post-related-status" role="status" hidden></p>
@@ -171,8 +183,8 @@
           <p id="compare-message" class="form-message" role="status"></p>
           <div id="compare-result" hidden>
             <dl class="comparison-readings">
-              <div><dt>Lectura inicial utilizada</dt><dd id="compare-before"></dd></div>
-              <div><dt>Lectura final utilizada</dt><dd id="compare-after"></dd></div>
+              <div><dt>Lectura inicial utilizada</dt><dd id="compare-before"></dd><dd id="compare-before-creative"></dd></div>
+              <div><dt>Lectura final utilizada</dt><dd id="compare-after"></dd><dd id="compare-after-creative"></dd></div>
             </dl>
             <div class="table-wrap"><table class="comparison-table">
               <caption>Cambios entre las dos lecturas</caption>

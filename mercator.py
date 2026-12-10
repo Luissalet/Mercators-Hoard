@@ -820,8 +820,10 @@ class Handler(BaseHTTPRequestHandler):
                           "/api/websites/undo": "website_undo"}
         if path in website_routes:
             return self._post_website(website_routes[path])
-        if path == "/api/posts/campaign/draft":
-            return self._post_website("campaign_draft_from_asset")
+        campaign_routes = {"/api/posts/campaign/draft": "campaign_draft_from_asset",
+                           "/api/posts/campaign/revision": "post_campaign_revision_save"}
+        if path in campaign_routes:
+            return self._post_website(campaign_routes[path])
         routes = {"/api/refresh", "/api/sales/import", "/api/posts", "/api/posts/delete", "/api/posts/schedule", "/api/posts/publish",
                   "/api/posts/metrics", "/api/posts/metrics/compare", "/api/posts/from-media", "/api/posts/share-card",
                   "/api/posts/import/preview", "/api/posts/import", "/api/posts/caption", "/api/catalog/from-vulcan", "/api/analytics/query",

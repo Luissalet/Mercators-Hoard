@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from bisect import bisect_right
 
 import publishing
 from hoard_link import fam_open
@@ -120,11 +121,39 @@ def create_draft(conn, args):
 
 def details(conn, post_id):
     post = publishing.get_post(conn, post_id, metrics=False)
-    source = conn.execute("""SELECT context, response FROM campaign_deliveries
+    source = conn.execute("""SELECT context FROM campaign_deliveries
         WHERE post_id=? AND operation='campaign_draft_from_asset' ORDER BY rowid LIMIT 1""", (post["id"],)).fetchone()
-    revisions = [{"effective_at": row["effective_at"], "creative": json.loads(row["creative"]),
-                  "asset": json.loads(row["asset"]) if row["asset"] else None}
-                 for row in conn.execute("""SELECT * FROM campaign_revisions WHERE post_id=?
-                 ORDER BY effective_at, id""", (post["id"],))]
     return {"post": post_address(post), "source": json.loads(source["context"]) if source else None,
-            "revisions": revisions}
+            "revisions": revisions_for(conn, post)}
+
+
+def revisions_for(conn, post):
+    rows = conn.execute("SELECT * FROM campaign_revisions WHERE post_id=? ORDER BY id", (post["id"],))
+    initial = publishing.norm_ts(post["published_at"] or post["created_at"])
+    revisions = [{"effective_at": row["effective_at"] or initial, "creative": json.loads(row["creative"]),
+                  "asset": json.loads(row["asset"]) if row["asset"] else None} for row in rows]
+    return sorted(revisions, key=lambda row: row["effective_at"])
+
+
+def revision_at(revisions, snapshot):
+    if not snapshot:
+        return None
+    index = bisect_right(revisions, snapshot["ts"], key=lambda row: row["effective_at"])
+    return revisions[index - 1] if index else None
+
+
+def save_revision(conn, args):
+    post = publishing.get_post(conn, args["post_id"], metrics=False)
+    creative = args["creative"]
+    if not fam_open.parse(creative["uri"]) or not creative["revision"].strip() or not args["effective_at"]:
+        raise ValueError("Indica la dirección, la revisión y su fecha de inicio.")
+    add_revision(conn, post["id"], creative, publishing.norm_ts(args["effective_at"]), args.get("asset"))
+    return {"ok": True, **details(conn, post["id"])}
+
+
+def compare(conn, args):
+    result = publishing.compare_metrics(conn, args["post_id"], args["from_ts"], args["to_ts"])
+    post = conn.execute("SELECT id, created_at, published_at FROM posts WHERE id=?", (result["post_id"],)).fetchone()
+    revisions = revisions_for(conn, post)
+    return {**result, "before_creative": revision_at(revisions, result["before_snapshot"]),
+            "after_creative": revision_at(revisions, result["after_snapshot"])}

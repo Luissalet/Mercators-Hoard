@@ -6,6 +6,8 @@ const METRIC_LABELS = {views: "Visualizaciones", likes: "Me gusta", comments: "C
 const state = {meta: null, posts: [], view: "calendar", cal: "month", cursor: new Date(), platform: "", q: "", editing: null, basedOn: null, csv: "", preview: null};
 let detailVersion = 0;
 let selectedDetail = null;
+let returnFromMetrics = false;
+let metadataRequest = null;
 let relatedTimer = 0;
 let queueVersion = 0;
 let mediaSearchVersion = 0;
@@ -91,15 +93,22 @@ function filtered() {
     && (!term || [post.title, post.caption, post.hashtags.join(" "), post.notes].join(" ").toLocaleLowerCase("es").includes(term)));
 }
 
-async function load() {
-  try {
-    if (!state.meta) {
-      state.meta = await api("/api/publishing/meta");
+async function loadMetadata() {
+  if (!state.meta && !metadataRequest) {
+    metadataRequest = api("/api/publishing/meta").then(meta => {
+      state.meta = meta;
       for (const select of [$("#filter-platform"), $("[name=platform]", $("#editor-form")), $("#import-platform"), $("#media-post-form [name=platform]")]) {
         for (const platform of state.meta.platforms) select.append(new Option(platform.label, platform.id));
       }
       for (const status of state.meta.statuses) $("[name=status]", $("#editor-form")).append(new Option(STATUS_LABELS[status], status));
-    }
+    }).finally(() => { metadataRequest = null; });
+  }
+  await metadataRequest;
+}
+
+async function load() {
+  try {
+    await loadMetadata();
     state.posts = (await api("/api/posts?limit=1000")).posts;
     if (selectedDetail) {
       $("#post-detail-status").textContent = [platformLabel(selectedDetail.platform),
@@ -356,6 +365,8 @@ function showPostDetail(post, arrived = false, focus = true) {
   $("#post-detail-close").textContent = words("list");
   $("#post-detail-edit").textContent = words("edit");
   $("#post-detail-edit").hidden = false;
+  $("#post-detail-metrics").hidden = false;
+  $("#post-detail-metrics").textContent = family.language === "en" ? "Open metrics" : "Abrir métricas";
   detail.querySelector(".post-copy-address")?.remove();
   const copy = family.copyButton(post.ref || "hoard://mercator/post/" + post.id);
   copy.classList.add("ghost", "post-copy-address");
@@ -399,6 +410,20 @@ function closePostDetail() {
   $("#post-related-status").hidden = true;
   if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname + location.search);
   $('[data-view][aria-selected="true"]').focus();
+}
+
+async function openDetailEditor(metrics = false) {
+  const post = selectedDetail;
+  if (!post) return;
+  try {
+    await loadMetadata();
+    if (selectedDetail?.id !== post.id) return;
+    returnFromMetrics = metrics;
+    openEditor({...post});
+    if (metrics) $("#editor-metrics").click();
+  } catch {
+    if (selectedDetail?.id === post.id) $("#post-detail-status").textContent = window.mercatorFamilyView.words("failed");
+  }
 }
 
 async function sharePostCard() {
@@ -653,6 +678,8 @@ async function compareMetrics() {
     }
     $("#compare-before").textContent = reading(data.before_snapshot);
     $("#compare-after").textContent = reading(data.after_snapshot);
+    window.mercatorCampaign.showReadingRevision($("#compare-before-creative"), data.before_snapshot, data.before_creative);
+    window.mercatorCampaign.showReadingRevision($("#compare-after-creative"), data.after_snapshot, data.after_creative);
     const body = $("#compare-rows"); body.replaceChildren();
     for (const [key, label] of [...Object.entries(METRIC_LABELS), ["revenue", "Ingresos"]]) {
       const value = key === "revenue" ? data.revenue : data.metrics[key];
@@ -825,16 +852,21 @@ function wire() {
   });
   $("#editor").addEventListener("close", () => {
     if (selectedDetail) {
-      history.replaceState(null, "", "#post-" + selectedDetail.id);
-      $("#post-detail-edit").focus();
+      const url = new URL(location.href);
+      if (url.searchParams.get("view") === "metrics") url.searchParams.delete("view");
+      url.hash = "post-" + selectedDetail.id;
+      history.replaceState(null, "", url);
+      $(returnFromMetrics ? "#post-detail-metrics" : "#post-detail-edit").focus();
     } else if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname + location.search);
+    returnFromMetrics = false;
   });
   $("#post-detail-close").addEventListener("click", closePostDetail);
   $("#post-share-card").addEventListener("click", () => void sharePostCard());
   $("#post-detail-edit").addEventListener("click", () => {
-    if (selectedDetail) openEditor({...selectedDetail});
+    if (selectedDetail) void openDetailEditor();
     else void openFromHash();
   });
+  $("#post-detail-metrics").addEventListener("click", () => void openDetailEditor(true));
   const related = $("#post-related"), relatedStatus = $("#post-related-status");
   for (const event of ["click", "auxclick"]) related.addEventListener(event, window.mercatorFamilyView.openRelated, true);
   related.addEventListener("hoard-related-state", event => {
@@ -941,6 +973,7 @@ async function openFromHash(arrived = true) {
   $("#post-related").removeAttribute("uri");
   $("#post-share-card").hidden = true;
   $("#post-share-status").hidden = true;
+  $("#post-detail-metrics").hidden = true;
   edit.hidden = true;
   try {
     const response = await fetch("/api/posts/" + match[1] + "?view=reading");
@@ -950,7 +983,10 @@ async function openFromHash(arrived = true) {
       heading.textContent = words("missing");
       $("#post-detail-status").textContent = "";
       heading.focus();
-    } else if (response.ok && data.post) showPostDetail(data.post, arrived);
+    } else if (response.ok && data.post) {
+      showPostDetail(data.post, arrived);
+      if (arrived && new URLSearchParams(location.search).get("view") === "metrics") $("#post-detail-metrics").click();
+    }
     else throw new Error("Publication could not be read");
   } catch {
     if (version !== detailVersion) return;

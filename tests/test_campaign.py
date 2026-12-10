@@ -47,3 +47,18 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(details["revisions"][0]["creative"], args["payload"]["creative"])
         self.assertEqual(details["revisions"][0]["asset"], args["payload"]["asset"])
         self.assertEqual(call("posts_list", {})["total"], 1)
+
+    def test_comparison_resolves_the_revision_at_each_observed_time(self):
+        call = agent_tools.call_tool
+        post = call("post_upsert", {"platform": "youtube", "title": "Synthetic campaign"})["post"]
+        asset = self.request()["payload"]["creative"]
+        for day, revision, views in (("2026-01-03", "r1", 3), ("2026-01-07", "r2", 9)):
+            start = day + "T10:00:00+00:00"
+            call("post_campaign_revision_save", {"post_id": post["id"], "effective_at": start,
+                                                 "creative": {**asset, "revision": revision}})
+            call("post_metrics_add", {"post_id": post["id"], "ts": day + "T11:00:00+00:00", "views": views})
+        compared = call("post_metrics_compare", {"post_id": post["id"], "from_ts": "2026-01-04T10:00:00+00:00",
+                                                "to_ts": "2026-01-08T10:00:00+00:00"})
+        self.assertEqual((compared["before_creative"]["creative"]["revision"], compared["after_creative"]["creative"]["revision"]),
+                         ("r1", "r2"))
+        self.assertEqual(compared["metrics"]["views"]["delta"], 6)

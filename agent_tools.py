@@ -144,8 +144,7 @@ def posts_stats(args: dict) -> dict:
 
 
 def post_metrics_compare(args: dict) -> dict:
-    return {"ok": True, **_store(lambda c: publishing.compare_metrics(
-        c, args.get("post_id"), args.get("from_ts"), args.get("to_ts")), write=False)}
+    return {"ok": True, **_store(lambda c: campaign.compare(c, args), write=False)}
 
 
 def post_draft_from_media(args: dict) -> dict:
@@ -163,7 +162,14 @@ def campaign_draft_from_asset(args: dict) -> dict:
         mercator_family.emit("mercator.post.drafted", {"post_id": post["id"], "ref": post["ref"],
                                                        "media_ref": post["media_ref"], "title": post["title"][:120]})
         _after_write(post, None)
+        mercator_family.link_ref(post["ref"], args["payload"]["creative"]["uri"], "related")
     return receipt
+
+
+def post_campaign_revision_save(args: dict) -> dict:
+    result = _store(lambda c: campaign.save_revision(c, args))
+    mercator_family.link_ref(result["post"]["uri"], args["creative"]["uri"], "related")
+    return result
 
 
 def sales_batch_get(args: dict) -> dict:
@@ -560,6 +566,11 @@ TOOLS.extend([
      "Consulta el origen y las revisiones creativas de la ficha.",
      "inputSchema": _schema({"post_id": INTEGER}, ["post_id"]), "annotations": _ann(True),
      "run": lambda args: _store(lambda c: campaign.details(c, args["post_id"]), write=False)},
+    {"name": "post_campaign_revision_save", "description": "Link a creative revision to a publication from an effective time.\n"
+     "Vincula la revisión a las lecturas tomadas desde esa fecha.",
+     "inputSchema": _schema({"post_id": INTEGER, "creative": campaign.REF_SCHEMA, "asset": campaign.ASSET_SCHEMA,
+                             "effective_at": STRING}, ["post_id", "creative", "effective_at"]),
+     "annotations": _ann(False, True), "run": post_campaign_revision_save},
 ])
 
 TOOLS_BY_NAME = {t["name"]: t for t in TOOLS}

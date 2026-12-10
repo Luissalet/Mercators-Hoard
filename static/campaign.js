@@ -5,12 +5,17 @@
   const family = window.mercatorFamilyView;
   const output = document.querySelector("#campaign-origin");
   const status = document.querySelector("#campaign-status");
+  const revisionForm = document.querySelector("#campaign-revision-form");
+  const revisionStatus = document.querySelector("#campaign-revision-status");
   const english = family.language === "en";
   const local = (spanish, englishText) => english ? englishText : spanish;
   let generation = 0;
   let current = null;
   panel.lang = family.language;
   document.querySelector("#campaign-title").textContent = local("Origen y revisiones", "Source and revisions");
+  if (english) {
+    for (const element of panel.querySelectorAll("[data-campaign-en]")) element.textContent = element.dataset.campaignEn;
+  }
 
   function node(tag, label) {
     const element = document.createElement(tag);
@@ -40,6 +45,7 @@
       const row = node("p");
       row.append(link(revision.creative, local("Abrir pieza · revisión ", "Open creative · revision ") + revision.creative.revision));
       if (revision.asset) row.append(" · ", link(revision.asset.file, local("Abrir archivo", "Open asset")));
+      row.append(" · ", new Date(revision.effective_at).toLocaleString(family.language));
       output.append(row);
     }
     family.enhance(output, {describe: false});
@@ -51,6 +57,10 @@
     panel.hidden = true;
     output.replaceChildren();
     status.replaceChildren();
+    revisionForm.reset();
+    revisionForm.querySelector("button").disabled = false;
+    revisionStatus.textContent = "";
+    document.querySelector("#campaign-revision").open = false;
   }
 
   async function show(postId) {
@@ -76,5 +86,42 @@
     }
   }
 
-  window.mercatorCampaign = {show, clear};
+  function showReadingRevision(element, reading, revision) {
+    element.replaceChildren();
+    element.lang = family.language;
+    if (!reading) return;
+    if (revision) {
+      element.append(link(revision.creative, local("Abrir revisión ", "Open revision ") + revision.creative.revision));
+      family.enhance(element, {describe: false});
+    } else element.textContent = local("Sin revisión vinculada para esta lectura.", "No revision linked to this reading.");
+  }
+
+  revisionForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const ticket = generation, fields = Object.fromEntries(new FormData(revisionForm));
+    const effectiveAt = new Date(fields.effective_at).toISOString();
+    const creative = {uri: fields.uri.trim(), revision: fields.revision.trim()};
+    if (fields.locator.trim()) creative.locator = fields.locator.trim();
+    const button = revisionForm.querySelector("button");
+    button.disabled = true;
+    revisionStatus.textContent = local("Guardando revisión…", "Saving revision…");
+    try {
+      const response = await fetch("/api/posts/campaign/revision", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({post_id: current, effective_at: effectiveAt, creative}),
+      });
+      if (!response.ok) throw new Error("Could not save revision");
+      const data = await response.json();
+      if (ticket !== generation) return;
+      render(data);
+      revisionForm.reset();
+      revisionStatus.textContent = local("Revisión guardada.", "Revision saved.");
+    } catch {
+      if (ticket === generation) revisionStatus.textContent = local("No se ha podido guardar. Reintenta.", "Could not save it. Retry.");
+    } finally {
+      if (ticket === generation) button.disabled = false;
+    }
+  });
+
+  window.mercatorCampaign = {show, clear, showReadingRevision};
 })();
