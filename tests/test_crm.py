@@ -192,7 +192,7 @@ class CRMTests(unittest.TestCase):
         self.assertEqual(old.schema_version, 2)
         old.close()
         with patch.object(mercator, 'DB', legacy_path):
-            self.assertEqual(mercator.database().schema_version, 3)
+            self.assertEqual(mercator.database().schema_version, len(mercator.MIGRATIONS))
             with mercator.reading() as conn:
                 self.assertEqual(conn.execute('SELECT amount FROM sales').fetchone()['amount'],'17.50')
                 self.assertEqual(conn.execute('SELECT title FROM posts').fetchone()['title'],'Publicación previa')
