@@ -10,6 +10,8 @@
   const findings = document.querySelector("#campaign-findings");
   const dataset = document.querySelector("#campaign-dataset");
   const datasetForm = document.querySelector("#campaign-dataset-form");
+  const datasetRange = document.querySelector("#campaign-dataset-range");
+  const datasetAll = document.querySelector("#campaign-dataset-all");
   const datasetStatus = document.querySelector("#campaign-dataset-status");
   const datasetLinks = document.querySelector("#campaign-dataset-links");
   const projectStatus = document.querySelector("#campaign-project-status");
@@ -19,6 +21,7 @@
   let current = null;
   let projectOptions = new Map();
   let datasetReceipts = [];
+  let readingRange = null;
   panel.lang = family.language;
   document.querySelector("#campaign-title").textContent = local("Origen y revisiones", "Source and revisions");
   if (english) {
@@ -96,10 +99,35 @@
       const row = node("p");
       if (receipt.status === "done") row.append(link(receipt.result, local("Abrir conjunto de datos", "Open dataset")));
       else row.append(local("Conjunto pendiente de confirmar.", "Dataset awaiting confirmation."));
+      if (receipt.coverage) {
+        const {from, to, row_count: count} = receipt.coverage;
+        const label = count === 1 ? local("1 lectura", "1 reading") : local(count + " lecturas", count + " readings");
+        row.append(" · " + label + " · " + formatRange(from, to));
+      }
       if (receipt.table) row.append(" · ", link(receipt.table.file, local("Abrir tabla de lecturas", "Open readings table")));
       datasetLinks.append(row);
     }
     family.enhance(datasetLinks, {describe: false});
+  }
+
+  function formatRange(from, to) {
+    const format = value => new Date(value).toLocaleString(family.language, {dateStyle: "medium", timeStyle: "medium"});
+    return from === to ? format(from) : format(from) + " – " + format(to);
+  }
+
+  function selectReadings(range) {
+    readingRange = range;
+    datasetRange.textContent = range ? formatRange(range.from, range.to) : local("Todas las lecturas guardadas.", "All saved readings.");
+    datasetAll.hidden = !range;
+  }
+
+  function openDataset(range) {
+    selectReadings(range);
+    datasetStatus.replaceChildren();
+    dataset.open = true;
+    const summary = dataset.querySelector("summary");
+    summary.scrollIntoView({block: "nearest"});
+    summary.focus({preventScroll: true});
   }
 
   async function loadProjects() {
@@ -138,6 +166,7 @@
     findings.replaceChildren();
     findings.hidden = true;
     dataset.open = false;
+    selectReadings(null);
     datasetForm.elements.project.replaceChildren();
     datasetForm.querySelector("button").disabled = false;
     projectStatus.replaceChildren();
@@ -215,6 +244,7 @@
   });
 
   dataset.addEventListener("toggle", () => { if (dataset.open) void loadProjects(); });
+  datasetAll.addEventListener("click", () => selectReadings(null));
   datasetForm.addEventListener("submit", async event => {
     event.preventDefault();
     const ticket = generation, choice = projectOptions.get(datasetForm.elements.project.value);
@@ -224,7 +254,8 @@
     try {
       const response = await fetch("/api/posts/campaign/send", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({post_id: current, project: choice?.ref, scope: choice?.scope}),
+        body: JSON.stringify({post_id: current, project: choice?.ref, scope: choice?.scope,
+          readings: readingRange?.readings}),
       });
       if (!response.ok) throw new Error("Could not send readings");
       const receipt = await response.json();
@@ -238,6 +269,7 @@
         pending: local("El análisis está pendiente. Vuelve a enviar para comprobar su estado.", "Analysis is pending. Send again to check its status."),
         missing_project: local("Elige el proyecto de destino.", "Choose the destination project."),
         no_readings: local("Añade alguna lectura antes de enviarla.", "Add a reading before sending it."),
+        missing_readings: local("Alguna lectura seleccionada ya no está disponible. Abre otra vez la comparación.", "A selected reading is no longer available. Open the comparison again."),
         analysis_unavailable: local("El destino de análisis no ha confirmado la recepción. Reintenta.", "The analysis app has not confirmed receipt. Retry."),
       };
       datasetStatus.textContent = messages[receipt.code || receipt.status] ||
@@ -253,5 +285,5 @@
     }
   });
 
-  window.mercatorCampaign = {show, clear, showReadingRevision};
+  window.mercatorCampaign = {show, clear, showReadingRevision, openDataset};
 })();

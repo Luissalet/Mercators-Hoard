@@ -116,3 +116,30 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual([tool for _, tool, _ in exchanges], ["atlas_file_upload", "dataset_from_revision", "family_delivery_get"])
         self.assertEqual(first["request_id"], sent["request_id"])
         self.assertEqual(sent["result"]["uri"], uri)
+
+    def test_dataset_exports_the_compared_readings_including_both_boundaries(self):
+        call = agent_tools.call_tool
+        post = call("campaign_draft_from_asset", self.request())["result"]
+        post_id = int(post["uri"].rsplit("/", 1)[-1])
+        for day in range(1, 6):
+            call("post_metrics_add", {"post_id": post_id, "ts": f"2030-01-0{day}T11:00:00Z", "views": day})
+        comparison = call("post_metrics_compare", {"post_id": post_id, "from_ts": "2030-01-02T18:00:00Z",
+                                                   "to_ts": "2030-01-04T18:00:00Z"})
+        selection = {"first_id": comparison["before_snapshot"]["id"], "last_id": comparison["after_snapshot"]["id"]}
+        uploaded = []
+
+        def service(app, tool, payload, **_):
+            if app == "atlas":
+                content = base64.b64decode(payload["data"])
+                uploaded.extend(csv.DictReader(io.StringIO(content.decode())))
+                return {"ok": True, "result": {"file": {"uri": "hoard://atlas/file/range",
+                    "revision": "sha256:" + hashlib.sha256(content).hexdigest(), "size": len(content)}}}
+            return {"ok": True, "result": {"status": "done",
+                    "result": {"uri": "hoard://nightingale/dataset/range", "revision": "r1"}}}
+
+        with patch.object(agent_tools.mercator_family, "call", side_effect=service):
+            sent = call("post_campaign_send", {"post_id": post_id, "readings": selection})
+        self.assertEqual([row["views"] for row in uploaded], ["2", "3", "4"])
+        self.assertEqual({row["creative_revision"] for row in uploaded}, {"r3"})
+        self.assertEqual(sent["coverage"], {"from": "2030-01-02T11:00:00+00:00",
+                                            "to": "2030-01-04T11:00:00+00:00", "row_count": 3, "selected": True})

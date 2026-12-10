@@ -234,11 +234,21 @@ def prepare_dataset(conn, args):
     if not post["metrics"]:
         return failure(args.get("request_id"), "no_readings")
 
+    readings = post["metrics"]
+    selection = args.get("readings")
+    if selection:
+        positions = {row["id"]: index for index, row in enumerate(readings)}
+        first = positions.get(selection["first_id"])
+        last = positions.get(selection["last_id"])
+        if first is None or last is None or first > last:
+            return failure(args.get("request_id"), "missing_readings")
+        readings = readings[first:last + 1]
+
     revisions = revisions_for(conn, post)
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow([column["name"] for column in DATASET_COLUMNS])
-    for row in post["metrics"]:
+    for row in readings:
         creative = (revision_at(revisions, row) or {}).get("creative") or {}
         writer.writerow([row["id"], row["ts"], row["source"], *(row[name] for name in publishing.METRIC_FIELDS),
                          row["revenue"], row["currency"], creative.get("uri"),
@@ -247,10 +257,15 @@ def prepare_dataset(conn, args):
     origin = post_address(post, locator="metrics")
     scope = args.get("scope") or context.get("scope") or {"sphere": "work", "project": address["id"]}
     flow_id = args.get("flow_id") or context.get("flow_id") or f"mercator-post-{post['id']}"
-    digest = fingerprint({"origin": origin, "scope": scope, "project": project, "flow_id": flow_id,
-                          "sha256": hashlib.sha256(content).hexdigest()})
+    signature = {"origin": origin, "scope": scope, "project": project, "flow_id": flow_id,
+                 "sha256": hashlib.sha256(content).hexdigest()}
+    if selection:
+        signature["readings"] = selection
+    digest = fingerprint(signature)
     request_id = args.get("request_id") or "mercator-dataset-" + digest
-    return {"id": post["id"], "project_id": address["id"], "content": content, "digest": digest,
+    coverage = {"from": readings[0]["ts"], "to": readings[-1]["ts"], "row_count": len(readings),
+                "selected": bool(selection)}
+    return {"id": post["id"], "project_id": address["id"], "content": content, "digest": digest, "coverage": coverage,
             "envelope": {"v": 1, "request_id": request_id, "flow_id": flow_id, "origin": origin,
                          "scope": scope, "project": project},
             "previous": replay(conn, DATASET_OPERATION, request_id, digest)}
@@ -286,7 +301,8 @@ def receive_dataset(call, prepared):
         answer = call("nightingale", "family_delivery_get", {"request_id": request_id}, timeout=12)
         result = answer.get("result") or {}
         if result.get("status") in {"done", "pending", "failed"}:
-            return {**result, "request_id": request_id, "table": previous["table"]}
+            return {**result, "request_id": request_id, "table": previous["table"],
+                    "coverage": previous.get("coverage", prepared["coverage"])}
     table = upload_table(call, prepared)
     if table is None:
         return failure(request_id, "file_unavailable", True)
@@ -296,7 +312,7 @@ def receive_dataset(call, prepared):
     result = reply.get("result") or {}
     if not reply.get("ok") or result.get("status") not in {"done", "pending", "failed"}:
         result = failure(request_id, "analysis_unavailable", True)
-    return {**result, "request_id": request_id, "table": table}
+    return {**result, "request_id": request_id, "table": table, "coverage": prepared["coverage"]}
 
 
 def save_dataset_receipt(conn, prepared, response):

@@ -601,10 +601,12 @@ TOOLS.extend([
           "rows": campaign.REF_SCHEMA, "period": _schema({"from": STRING, "until": STRING}, ["from", "until"])},
          ["target", "chart", "figure", "rows", "period"])}, [*campaign.CONTEXT_KEYS, "payload"]),
      "annotations": _ann(False, True), "run": attach_finding},
-    {"name": "post_campaign_send", "description": "Send saved campaign readings to analysis as a registered dataset.\n"
-     "Crea la tabla en el proyecto y conserva la dirección de análisis cuando el receptor la confirma.",
+    {"name": "post_campaign_send", "description": "Send all saved campaign readings or a comparison range as a registered dataset.\n"
+     "Envía todas las lecturas o el intervalo entre dos identificadores de lectura, ambos incluidos.",
      "inputSchema": _schema({"post_id": INTEGER, "project": campaign.REF_SCHEMA, "scope": {"type": "object"},
-                             "flow_id": STRING, "request_id": STRING}, ["post_id"]),
+                             "flow_id": STRING, "request_id": STRING,
+                             "readings": _schema({"first_id": INTEGER, "last_id": INTEGER}, ["first_id", "last_id"])},
+                            ["post_id"]),
      "annotations": _ann(False, True), "run": post_campaign_send},
     {"name": "post_campaign_projects", "description": "List project references available for campaign exports. Read-only.\n"
      "Devuelve los proyectos disponibles para enviar las métricas.",

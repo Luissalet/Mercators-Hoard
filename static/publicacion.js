@@ -7,6 +7,8 @@ const state = {meta: null, posts: [], view: "calendar", cal: "month", cursor: ne
 let detailVersion = 0;
 let selectedDetail = null;
 let returnFromMetrics = false;
+let comparisonSelection = null;
+let comparisonTransfer = null;
 let metadataRequest = null;
 let relatedTimer = 0;
 let queueVersion = 0;
@@ -482,6 +484,7 @@ function openEditor(post, preset, origin) {
   for (const id of ["delete-post", "publish-post", "editor-metrics", "base-post"]) $("#" + id).hidden = !post;
   $("#metrics-box").hidden = !post;
   comparisonRequest += 1;
+  comparisonSelection = null;
   $("#compare-result").hidden = true;
   $(".metric-comparison").removeAttribute("aria-busy");
   $("#compare-message").textContent = "Cargando lecturas…";
@@ -645,6 +648,7 @@ async function loadMetrics(postId) {
   $("#compare-form").hidden = !rows.length;
   if (!rows.length) {
     comparisonRequest += 1;
+    comparisonSelection = null;
     $(".metric-comparison").removeAttribute("aria-busy");
     $("#compare-result").hidden = true;
     $("#compare-message").textContent = "Añade lecturas aquí o impórtalas desde CSV para comparar su evolución.";
@@ -667,6 +671,7 @@ function setComparisonRange() {
 async function compareMetrics() {
   const request = ++comparisonRequest, postId = state.editing?.id, version = editorVersion;
   const result = $("#compare-result"), message = $("#compare-message"), section = $(".metric-comparison");
+  comparisonSelection = null;
   result.hidden = true;
   section.removeAttribute("aria-busy");
   const from = new Date($("#compare-from").value), to = new Date($("#compare-to").value);
@@ -686,6 +691,13 @@ async function compareMetrics() {
     $("#compare-after").textContent = reading(data.after_snapshot);
     window.mercatorCampaign.showReadingRevision($("#compare-before-creative"), data.before_snapshot, data.before_creative);
     window.mercatorCampaign.showReadingRevision($("#compare-after-creative"), data.after_snapshot, data.after_creative);
+    if (data.before_snapshot && data.after_snapshot) {
+      comparisonSelection = {
+        from: data.before_snapshot.ts, to: data.after_snapshot.ts,
+        readings: {first_id: data.before_snapshot.id, last_id: data.after_snapshot.id},
+      };
+    }
+    $("#compare-send").hidden = !comparisonSelection;
     const body = $("#compare-rows"); body.replaceChildren();
     for (const [key, label] of [...Object.entries(METRIC_LABELS), ["revenue", "Ingresos"]]) {
       const value = key === "revenue" ? data.revenue : data.metrics[key];
@@ -857,12 +869,16 @@ function wire() {
     $("#metrics-title").focus({preventScroll: true});
   });
   $("#editor").addEventListener("close", () => {
+    const transfer = comparisonTransfer;
+    comparisonTransfer = null;
+    if (transfer && selectedDetail?.id !== transfer.post.id) showPostDetail(transfer.post, false, false);
     if (selectedDetail) {
       const url = new URL(location.href);
       if (url.searchParams.get("view") === "metrics") url.searchParams.delete("view");
       url.hash = "post-" + selectedDetail.id;
       history.replaceState(null, "", url);
-      $(returnFromMetrics ? "#post-detail-metrics" : "#post-detail-edit").focus();
+      if (transfer) window.mercatorCampaign.openDataset(transfer.range);
+      else $(returnFromMetrics ? "#post-detail-metrics" : "#post-detail-edit").focus();
     } else if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname + location.search);
     returnFromMetrics = false;
   });
@@ -936,6 +952,13 @@ function wire() {
   $("#metric-pick").addEventListener("change", () => { if (state.editing) loadMetrics(state.editing.id); });
   $("#compare-form").addEventListener("submit", event => { event.preventDefault(); void compareMetrics(); });
   $("#compare-all").addEventListener("click", () => { setComparisonRange(); void compareMetrics(); });
+  const compareSend = $("#compare-send");
+  if (window.mercatorFamilyView.language === "en") compareSend.textContent = "Send these readings to analysis";
+  compareSend.addEventListener("click", () => {
+    if (!comparisonSelection || !state.editing) return;
+    comparisonTransfer = {post: state.editing, range: comparisonSelection};
+    $("#editor").close();
+  });
   $("#metric-form").addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget, body = {post_id: state.editing.id}, message = $("#metric-message");

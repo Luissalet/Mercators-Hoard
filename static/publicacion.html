@@ -99,6 +99,8 @@
           <section id="campaign-findings" aria-label="Hallazgos de campaña" hidden></section>
           <details id="campaign-dataset">
             <summary data-campaign-en="Send readings to analysis">Enviar lecturas a análisis</summary>
+            <p id="campaign-dataset-range"></p>
+            <button type="button" class="ghost" id="campaign-dataset-all" hidden data-campaign-en="Use all readings">Usar todas las lecturas</button>
             <form id="campaign-dataset-form" class="campaign-form">
               <label><span data-campaign-en="Project">Proyecto</span><select name="project" required></select></label>
               <button type="submit" class="ghost" data-campaign-en="Send readings">Enviar lecturas</button>
@@ -197,6 +199,7 @@
               <div><dt>Lectura inicial utilizada</dt><dd id="compare-before"></dd><dd id="compare-before-creative"></dd></div>
               <div><dt>Lectura final utilizada</dt><dd id="compare-after"></dd><dd id="compare-after-creative"></dd></div>
             </dl>
+            <button type="button" class="ghost" id="compare-send" hidden>Enviar estas lecturas a análisis</button>
             <div class="table-wrap"><table class="comparison-table">
               <caption>Cambios entre las dos lecturas</caption>
               <thead><tr><th scope="col">Métrica</th><th scope="col">Inicio</th><th scope="col">Final</th><th scope="col">Cambio</th><th scope="col">Cambio %</th></tr></thead>
