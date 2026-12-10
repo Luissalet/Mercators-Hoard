@@ -1,6 +1,13 @@
 /* Uses the same handlers as the family API. Credentials remain in the service. */
 (() => {
   const form = document.querySelector('#analytics-form'), status = document.querySelector('#analytics-status'), output = document.querySelector('#analytics-results');
+  const comparisonLang = /(?:^|[?&])lang=en(?:&|$)/.test(location.search || '') ? 'en' : 'es';
+  const local = (spanish, english) => comparisonLang === 'en' ? english : spanish;
+  if (comparisonLang === 'en') {
+    const section = document.querySelector('#analitica');
+    section.lang = 'en';
+    for (const element of section.querySelectorAll('[data-analytics-en]')) element.textContent = element.dataset.analyticsEn;
+  }
   let revision = 0, requestId = 0, applied = null, repeatDraft = null;
   const fields = () => ({...Object.fromEntries(new FormData(form)), date_from: form.elements.date_from.value, date_to: form.elements.date_to.value});
   const query = () => {
@@ -17,7 +24,8 @@
   }
   function invalidate() {
     revision++; applied = null; repeatDraft = null; output.replaceChildren(); syncDates();
-    status.textContent = 'Consulta modificada. Pulsa Consultar y guardar, o abre las consultas guardadas.';
+    status.textContent = local('Consulta modificada. Pulsa Consultar y guardar, o abre las consultas guardadas.',
+      'Query changed. Run and save it or view the saved queries.');
   }
   form.addEventListener('input', invalidate);
   form.addEventListener('change', invalidate);
@@ -33,7 +41,6 @@
     },
   });
   const node = (tag, text) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; };
-  const comparisonLang = /(?:^|[?&])lang=en(?:&|$)/.test(location.search || '') ? 'en' : 'es';
   const comparisonLabels = {
     es: { title: 'Comparar capturas guardadas', earlier: 'Anterior', later: 'Posterior', delta: 'Cambio', metric: 'Métrica',
       scope: 'Los valores corresponden a las filas guardadas.',
@@ -169,7 +176,7 @@
     return {...body, project: snapshot.project, page_size: pagination.limit ?? 1000, offset: pagination.offset ?? 0};
   }
   function repeatInfo(snapshot) {
-    const info = node('p', `Captura de partida: ${snapshot.id} · ${snapshot.project} · Origen guardado: ${snapshot.origin}`);
+    const info = node('p', `${local('Captura de partida', 'Source snapshot')}: ${snapshot.id} · ${snapshot.project} · ${local('Origen guardado', 'Saved source')}: ${snapshot.origin}`);
     info.className = 'table-note'; info.style.overflowWrap = 'anywhere'; return info;
   }
   function repeat(snapshot) {
@@ -178,24 +185,26 @@
   }
   function show(rows, comparison) {
     output.replaceChildren();
-    if (!rows.length) { output.append(node('p','No hay consultas guardadas.')); return; }
+    if (!rows.length) { output.append(node('p', local('No hay consultas guardadas.', 'There are no saved queries.'))); return; }
     if (comparison !== undefined) showComparison(comparison, rows);
     for (const snapshot of rows) {
       const details = node('details'); details.open = rows.length === 1;
       details.append(node('summary',`${snapshot.project} · ${snapshot.query.site_id} · ${snapshot.observed_at}`));
-      const identity = node('p', `Consulta guardada: ${snapshot.id}`); identity.style.overflowWrap = 'anywhere'; details.append(identity);
-      details.append(node('p',`Origen de la captura: ${snapshot.origin} · Periodo: ${JSON.stringify(snapshot.query.date_range)}`));
+      const identity = node('p', `${local('Consulta guardada', 'Saved query')}: ${snapshot.id}`); identity.style.overflowWrap = 'anywhere'; details.append(identity);
+      details.append(node('p', `${local('Origen de la captura', 'Snapshot source')}: ${snapshot.origin} · ${local('Periodo', 'Period')}: ${displayPeriod(snapshot.query.date_range)}`));
       const wrap = node('div'); wrap.className = 'table-wrap'; const table = node('table');
       table.style.minWidth = `${(snapshot.query.dimensions.length + snapshot.query.metrics.length) * 120}px`;
-      table.append(node('caption','Valores devueltos por Plausible'));
+      table.append(node('caption', local('Valores devueltos por Plausible', 'Values returned by Plausible')));
       const head = node('tr'); for (const name of [...snapshot.query.dimensions,...snapshot.query.metrics]) head.append(node('th',name));
       const thead = node('thead'); thead.append(head); table.append(thead); const tbody = node('tbody');
-      for (const row of snapshot.response.results) { const tr = node('tr'); for (const value of [...row.dimensions,...row.metrics]) tr.append(node('td',value === null ? 'No disponible' : typeof value === 'object' ? JSON.stringify(value) : String(value))); tbody.append(tr); }
+      for (const row of snapshot.response.results) { const tr = node('tr'); for (const value of [...row.dimensions,...row.metrics]) tr.append(node('td',displayValue(value))); tbody.append(tr); }
       table.append(tbody); wrap.append(table); details.append(wrap);
-      const raw = node('details'); raw.append(node('summary','Consulta y respuesta completas')); const pre = node('pre',JSON.stringify(snapshot,null,2)); pre.style.whiteSpace='pre-wrap'; pre.style.overflowWrap='anywhere'; raw.append(pre); details.append(raw);
-      const download = node('button','Exportar JSON'); download.type='button'; download.onclick=()=>{ const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'})); const a=node('a'); a.href=url; a.download=`plausible-${snapshot.id}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); }; details.append(download);
-      const again = node('button','Volver a consultar y guardar'); again.type = 'button'; again.className = 'batch-button'; again.onclick = () => void repeat(snapshot); details.append(again);
-      const hint = node('p', 'Repetir usa la fuente configurada actualmente y puede consultar su API. Los periodos relativos se evalúan de nuevo; las fechas fijas se conservan. No cambia tu formulario.'); hint.className = 'table-note'; details.append(hint); output.append(details);
+      const raw = node('details'); raw.append(node('summary', local('Consulta y respuesta completas', 'Full query and response'))); const pre = node('pre',JSON.stringify(snapshot,null,2)); pre.style.whiteSpace='pre-wrap'; pre.style.overflowWrap='anywhere'; raw.append(pre); details.append(raw);
+      const download = node('button', local('Exportar JSON', 'Export JSON')); download.type='button'; download.onclick=()=>{ const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'})); const a=node('a'); a.href=url; a.download=`plausible-${snapshot.id}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); }; details.append(download);
+      const again = node('button', local('Volver a consultar y guardar', 'Run and save again')); again.type = 'button'; again.className = 'batch-button'; again.onclick = () => void repeat(snapshot); details.append(again);
+      const hint = node('p', local('Repetir consulta la fuente configurada actualmente. Los periodos relativos se evalúan de nuevo y las fechas fijas se conservan.',
+        'Rerunning queries the current source. Relative periods are evaluated again and fixed dates are kept.'));
+      hint.className = 'table-note'; details.append(hint); output.append(details);
     }
   }
   async function work(mode, read, submitted = query(), source = null) {
@@ -203,7 +212,7 @@
     if (mode !== 'repeat') repeatDraft = null;
     applied = null; output.replaceChildren();
     for (const button of form.querySelectorAll('button')) button.disabled = true;
-    status.textContent = 'Consultando…';
+    status.textContent = local('Consultando…', 'Loading…');
     try {
       const result = await read(submitted);
       if (id !== requestId || version !== revision) return;
@@ -213,15 +222,18 @@
       if (source) output.append(repeatInfo(source));
       applied = {mode, project: submitted.project, ...(source ? {source_snapshot_id: source.id} : {}), snapshots: rows.map(row => ({id: row.id, query: row.query, observed_at: row.observed_at, origin: row.origin}))};
       if (comparison) applied.comparison = {before_id: comparison.before_id, after_id: comparison.after_id};
-      status.textContent = mode === 'history' ? 'Consultas guardadas cargadas; hasta 20 últimas del proyecto.' : mode === 'repeat'
-        ? rows[0].added ? 'Consulta repetida. Se ha guardado una captura distinta con el origen y la fecha indicados.' : 'Consulta repetida. Coincide con una captura existente: se conservan su ID y fecha originales, sin crear otro registro.'
-        : 'Consulta completada y registrada.';
+      status.textContent = mode === 'history'
+        ? local('Últimas 20 consultas guardadas del proyecto.', 'Latest 20 saved queries for the project.')
+        : mode === 'repeat' && !rows[0].added
+          ? local('Consulta repetida. Coincide con una captura existente: se conservan su ID y fecha originales, sin crear otro registro.',
+            'The query matched a saved snapshot. Its original ID and date were kept.')
+          : local('Consulta completada y registrada.', 'Query run and saved.');
     } catch (error) {
       if (id === requestId && version === revision) {
         status.textContent = error.message;
         if (source) {
           output.append(repeatInfo(source));
-          const retry = node('button', 'Reintentar consulta guardada'); retry.type = 'button'; retry.className = 'batch-button'; retry.onclick = () => void repeat(source); output.append(retry);
+          const retry = node('button', local('Reintentar consulta guardada', 'Retry saved query')); retry.type = 'button'; retry.className = 'batch-button'; retry.onclick = () => void repeat(source); output.append(retry);
         }
       }
     }

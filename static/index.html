@@ -64,19 +64,19 @@
         <div id="crm-editor" hidden></div>
       </section>
       <section id="analitica" class="panel-section" aria-labelledby="analytics-title">
-        <div class="section-head"><div><h2 id="analytics-title">Analítica web</h2><p>Consultas de Plausible con fuente, fecha e histórico. Configura la conexión en el servicio para consultar tu sitio.</p></div></div>
+        <div class="section-head"><div><h2 id="analytics-title" data-analytics-en="Web analytics">Analítica web</h2><p data-analytics-en="Plausible queries with source, date and history. Configure the service connection to query your site.">Consultas de Plausible con fuente, fecha e histórico. Configura la conexión en el servicio para consultar tu sitio.</p></div></div>
         <form id="analytics-form" class="import-form">
-          <label>Proyecto <input name="project" value="website" required pattern="[a-zA-Z0-9_-]{1,100}"></label>
-          <label>Dominio en Plausible <input name="site_id" placeholder="mi-sitio.com" required maxlength="255"></label>
-          <label>Periodo <select name="date_range"><option value="7d">7 días</option><option value="30d" selected>30 días</option><option value="month">Este mes</option><option value="year">Este año</option><option value="custom">Personalizado</option></select></label>
+          <label><span data-analytics-en="Project">Proyecto</span> <input name="project" value="website" required pattern="[a-zA-Z0-9_-]{1,100}"></label>
+          <label><span data-analytics-en="Plausible domain">Dominio en Plausible</span> <input name="site_id" placeholder="mi-sitio.com" required maxlength="255"></label>
+          <label><span data-analytics-en="Period">Periodo</span> <select name="date_range"><option value="7d" data-analytics-en="7 days">7 días</option><option value="30d" data-analytics-en="30 days" selected>30 días</option><option value="month" data-analytics-en="This month">Este mes</option><option value="year" data-analytics-en="This year">Este año</option><option value="custom" data-analytics-en="Custom">Personalizado</option></select></label>
           <div id="analytics-custom-dates" class="column-mapping" hidden>
-            <label>Desde <input name="date_from" type="date" disabled></label>
-            <label>Hasta <input name="date_to" type="date" disabled></label>
+            <label><span data-analytics-en="From">Desde</span> <input name="date_from" type="date" disabled></label>
+            <label><span data-analytics-en="To">Hasta</span> <input name="date_to" type="date" disabled></label>
           </div>
-          <p id="analytics-date-note" class="table-note" hidden>Se envían estas fechas tal como las eliges; Plausible aplica la zona de informes del sitio. Cambiar el formulario no cancela una consulta ya enviada ni su registro.</p>
-          <label>Agrupar por <select name="dimension"><option value="">Total</option><option value="time:day">Día</option><option value="event:page">Página</option><option value="visit:source">Fuente de tráfico</option><option value="visit:country_name">País</option></select></label>
-          <button type="submit" class="primary">Consultar y guardar</button>
-          <button type="button" id="analytics-history">Ver consultas guardadas</button>
+          <p id="analytics-date-note" class="table-note" data-analytics-en="Plausible applies the site reporting timezone to these dates. An already submitted query is saved even if you edit this form." hidden>Se envían estas fechas tal como las eliges; Plausible aplica la zona de informes del sitio. Cambiar el formulario no cancela una consulta ya enviada ni su registro.</p>
+          <label><span data-analytics-en="Group by">Agrupar por</span> <select name="dimension"><option value="">Total</option><option value="time:day" data-analytics-en="Day">Día</option><option value="event:page" data-analytics-en="Page">Página</option><option value="visit:source" data-analytics-en="Traffic source">Fuente de tráfico</option><option value="visit:country_name" data-analytics-en="Country">País</option></select></label>
+          <button type="submit" class="primary" data-analytics-en="Run and save query">Consultar y guardar</button>
+          <button type="button" id="analytics-history" data-analytics-en="View saved queries">Ver consultas guardadas</button>
           <p id="analytics-status" role="status" class="form-message"></p>
         </form>
         <div id="analytics-results"></div>
