@@ -20,6 +20,8 @@ const dictionary = {
     inbox: "Formularios", more: "Ver más", noSubmissions: "Todavía no hay envíos.", testSubmission: "Envío de prueba",
     submissionState: "Estado del envío", allSubmissions: "Todos", pendingSubmission: "Pendientes", handledSubmission: "Tratados",
     markHandled: "Marcar como tratado", markPending: "Volver a pendiente", filteredInboxEmpty: "No hay envíos con este estado.",
+    openDeal: "Crear o abrir oportunidad", company: "Empresa", noCompanies: "Añade una empresa en Clientes para continuar.",
+    addCompany: "Abrir Clientes", allReceipts: "Volver a todos los envíos",
     unknown_submission: "Este envío ya no está.",
     busy: "Guardando…", publishedNotice: "Web publicada.", unpublishedNotice: "Web despublicada. Puedes deshacer el cambio.",
     restoredNotice: "Cambio deshecho.", readFailed: "No se han podido leer los datos. Pulsa Actualizar para reintentar.",
@@ -56,6 +58,8 @@ const dictionary = {
     inbox: "Form submissions", more: "Show more", noSubmissions: "There are no submissions yet.", testSubmission: "Test submission",
     submissionState: "Submission status", allSubmissions: "All", pendingSubmission: "Pending", handledSubmission: "Handled",
     markHandled: "Mark as handled", markPending: "Make pending again", filteredInboxEmpty: "No submissions in this state.",
+    openDeal: "Create or open deal", company: "Company", noCompanies: "Add a company in Customers to continue.",
+    addCompany: "Open Customers", allReceipts: "Back to all submissions",
     unknown_submission: "This submission is no longer available.",
     busy: "Saving…", publishedNotice: "Website published.", unpublishedNotice: "Website unpublished. You can undo this change.",
     restoredNotice: "Change undone.", readFailed: "Could not load the data. Select Refresh to retry.",
@@ -90,6 +94,7 @@ let selection;
 let receiptOffset = 0;
 let receiptItems = [];
 let receiptRequest = 0;
+let receiptTarget = null;
 let listRequest = 0;
 let busy = false;
 
@@ -164,7 +169,8 @@ async function refresh() {
       const site = current.sites.find(candidate => candidate.slug === linkedSite);
       if (site) {
         const row = list.querySelector('[data-site="' + CSS.escape(site.slug) + '"]');
-        family.arrive(row.querySelector(".site-name"), site.title, language.value);
+        if (params.get("receipt")) openInbox(site, {source: params.get("source") || "", reference: params.get("receipt")});
+        else family.arrive(row.querySelector(".site-name"), site.title, language.value);
       } else {
         const listMessage = $("list-message"), back = element("button", family.words("list", language.value));
         listMessage.textContent = family.words("missing", language.value) + " ";
@@ -222,6 +228,7 @@ function renderInbox() {
   $("submissions").replaceChildren(...receiptItems.map(record => {
     const row = element("li", "", "submission-row");
     const heading = element("div", "", "site-heading");
+    row.dataset.reference = record.reference;
     heading.append(element("strong", record.reference), element("span", record.created_at + " UTC", "website-muted"));
     if (record.test) heading.append(element("span", words("testSubmission"), "site-state"));
     if (record.handled) heading.append(element("span", words("handledSubmission"), "site-state"));
@@ -243,9 +250,62 @@ function renderInbox() {
         review.disabled = false;
       }
     });
-    row.append(heading, fields, review);
+    const actions = element("div", "", "site-actions");
+    const deal = action("openDeal", () => void chooseCompany(record, actions, deal));
+    actions.append(review, deal, family.copyButton(record.ref, language.value));
+    row.append(heading, fields, actions);
     return row;
   }));
+}
+
+async function chooseCompany(record, actions, trigger) {
+  const current = selection, message = $("inbox-message");
+  trigger.disabled = true;
+  message.textContent = words("loading");
+  try {
+    const companies = [];
+    let offset = 0, total = 0;
+    do {
+      const response = await fetch("/api/crm?limit=500&offset=" + offset);
+      if (!response.ok) throw new Error("internal");
+      const data = await response.json();
+      companies.push(...data.companies);
+      total = data.company_total;
+      offset += 500;
+    } while (offset < total);
+    if (selection !== current || !actions.isConnected) return;
+    if (!companies.length) {
+      message.textContent = words("noCompanies") + " ";
+      const link = element("a", words("addCompany"));
+      link.href = "/#crm";
+      message.append(link);
+      return;
+    }
+    message.textContent = "";
+    const label = element("label", words("company") + " "), select = element("select");
+    for (const company of companies) select.append(new Option(company.name, company.id));
+    label.append(select);
+    const create = action("openDeal", async () => {
+      create.disabled = true;
+      message.textContent = words("busy");
+      try {
+        const result = await api("/submissions/deal", {slug: current.slug, source: record.source,
+          reference: record.reference, company_id: select.value});
+        if (selection === current) {
+          location.href = "/?" + new URLSearchParams({crm: "deal-" + result.deal.id, lang: language.value}) + "#crm";
+        }
+      } catch {
+        if (selection === current) message.textContent = words("internal");
+        create.disabled = false;
+      }
+    });
+    trigger.replaceWith(label, create);
+    select.focus();
+  } catch {
+    if (selection === current) message.textContent = words("internal");
+  } finally {
+    trigger.disabled = false;
+  }
 }
 
 async function loadInbox(more = false) {
@@ -256,14 +316,20 @@ async function loadInbox(more = false) {
   message.textContent = words("loading");
   extra.disabled = true;
   try {
-    const state = $("inbox-filter").value;
-    const query = new URLSearchParams({slug: selection.slug, offset: more ? receiptOffset : 0, state});
+    const state = $("inbox-filter").value, target = receiptTarget;
+    const query = new URLSearchParams({slug: selection.slug, offset: more ? receiptOffset : 0,
+      ...(target || {state})});
     const result = await api("/submissions?" + query);
     if (request !== receiptRequest) return;
     receiptOffset = result.next_offset;
     receiptItems = more ? receiptItems.concat(result.submissions) : result.submissions;
     renderInbox();
     message.textContent = receiptItems.length ? "" : words(state ? "filteredInboxEmpty" : "noSubmissions");
+    if (target) {
+      const first = $("submissions").firstElementChild;
+      if (first) family.arrive(first, target.reference, language.value);
+      else message.textContent = words("unknown_submission");
+    }
     extra.hidden = receiptOffset === null;
   } catch {
     if (request === receiptRequest) message.textContent = words("readFailed");
@@ -272,10 +338,12 @@ async function loadInbox(more = false) {
   }
 }
 
-function openInbox(site) {
+function openInbox(site, target = null) {
   selection = site;
+  receiptTarget = target;
   receiptItems = [];
   $("inbox-filter").value = "";
+  $("inbox-back").hidden = !target;
   $("more-submissions").hidden = true;
   renderInbox();
   $("inbox").hidden = false;
@@ -299,7 +367,18 @@ language.addEventListener("change", () => {
   if (selection && !receiptItems.length) loadInbox();
 });
 $("reload").addEventListener("click", refresh);
-$("inbox-filter").addEventListener("change", () => void loadInbox());
+$("inbox-back").addEventListener("click", () => {
+  params.delete("source"); params.delete("receipt");
+  history.replaceState(null, "", location.pathname + (params.size ? "?" + params : ""));
+  openInbox(selection);
+});
+$("inbox-filter").addEventListener("change", () => {
+  receiptTarget = null;
+  $("inbox-back").hidden = true;
+  params.delete("source"); params.delete("receipt");
+  history.replaceState(null, "", location.pathname + (params.size ? "?" + params : ""));
+  void loadInbox();
+});
 $("reload-inbox").addEventListener("click", () => loadInbox());
 $("more-submissions").addEventListener("click", () => loadInbox(true));
 $("publish").addEventListener("submit", event => {

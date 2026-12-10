@@ -23,7 +23,7 @@ from contextlib import closing
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 from uuid import uuid4
 
 from hoard_link import _hubclient, guard
@@ -482,7 +482,7 @@ class Publisher:
             views = [self._view(key, site, self._running(key)) for key, site in sites]
         return {"ok": True, "sites": views, "hub_startup": _hub_startup(), "destinations": list(DESTINATIONS)}
 
-    def submissions(self, slug, limit=25, offset=0, state=""):
+    def submissions(self, slug, limit=25, offset=0, state="", source="", reference=""):
         self._validate_slug(slug)
         if (type(limit) is not int or type(offset) is not int or not 1 <= limit <= 100 or not 0 <= offset <= 2**31 - 1):
             raise PublicationError("invalid_pagination", "Use a limit from 1 to 100 and a non-negative offset.")
@@ -505,9 +505,12 @@ class Publisher:
                         inbox = f"SELECT *, 0 AS handled FROM ({union})"
                     handled_state = {"pending": 0, "handled": 1}.get(state)
                     rows = db.execute(f"""SELECT * FROM ({inbox}) WHERE (? IS NULL OR handled = ?)
+                        AND (? = '' OR source = ?) AND (? = '' OR reference = ?)
                         ORDER BY created_at DESC, reference DESC, source LIMIT ? OFFSET ?""",
-                        (handled_state, handled_state, limit + 1, offset))
-                    items = [{**inbox_item(row), "source": row["source"], "handled": bool(row["handled"])} for row in rows]
+                        (handled_state, handled_state, source, source, reference, reference, limit + 1, offset))
+                    items = [{**inbox_item(row), "source": row["source"], "handled": bool(row["handled"]),
+                              "ref": f"hoard://mercator/submission/{slug}/{row['source']}/{quote(row['reference'], safe='')}"}
+                             for row in rows]
         return {"ok": True, "slug": slug, "submissions": items[:limit],
                 "next_offset": offset + limit if len(items) > limit else None}
 

@@ -29,6 +29,8 @@ CASES = [
     ("hoard://mercator/post/41", None, "/publicacion#post-41"),
     ("hoard://mercator/sale-batch/imp-20261209091801123456-abcdef", None, "/?batch=imp-20261209091801123456-abcdef#ventas"),
     ("hoard://mercator/website/example-site", None, "/websites?site=example-site"),
+    ("hoard://mercator/submission/example-site/submissions/demo-001", None,
+     "/websites?site=example-site&source=submissions&receipt=demo-001"),
     ("hoard://mercator/crm/company/" + CRM_ID, None, "/?crm=company-" + CRM_ID + "#crm"),
     ("hoard://mercator/crm/deal/" + CRM_ID, None, "/?crm=deal-" + CRM_ID + "#crm"),
 ]

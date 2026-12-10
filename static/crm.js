@@ -153,6 +153,12 @@
     currentKind=kind;current=row;if(!previous)activityAttempt=null;editor.replaceChildren();editor.hidden=false;
     const heading = node('h3', row.name || row.title || (kind === 'company' ? 'Añadir empresa' : 'Añadir oportunidad'));
     editor.append(heading);
+    if (row.source_ref && family) {
+      const source = node('p', row.source_ref);
+      source.className = 'crm-help';
+      editor.append(source);
+      family.enhance(source, {describe: false});
+    }
     const form=node('form'),grid=node('div');grid.className='crm-fields';form.append(grid);
     if(kind==='company'){field(grid,'name','Empresa',row.name,'text',null,true);field(grid,'segment','Segmento',row.segment);}
     else {field(grid,'company_id','Empresa',row.company_id||companies[0].id,'text',companies.map(c=>[c.id,c.name]),true);field(grid,'title','Oportunidad',row.title,'text',null,true);}

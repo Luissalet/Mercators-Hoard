@@ -153,6 +153,20 @@ class CRMTests(unittest.TestCase):
                          ['Overdue', 'Today', 'Soon', 'Undated'])
         self.assertTrue(all(groups[key]['count'] == 1 for key in ('overdue', 'today', 'upcoming', 'undated')))
 
+    def test_form_submission_creates_one_deal_and_preserves_its_source(self):
+        source = 'hoard://mercator/submission/demo/submissions/form-1'
+        row = {'source': 'submissions', 'reference': 'form-1', 'ref': source,
+               'fields': {'subject': 'Demonstration', 'message': 'Example details'}}
+        args = {'slug': 'demo', 'source': 'submissions', 'reference': 'form-1', 'company_id': self.company['id']}
+        with patch.object(agent_tools, '_website', return_value={'submissions': [row]}):
+            first = agent_tools.call_tool('crm_deal_from_submission', args)
+            retry = agent_tools.call_tool('crm_deal_from_submission', args)
+        self.assertTrue(first['created'])
+        self.assertFalse(retry['created'])
+        self.assertEqual(first['deal']['id'], retry['deal']['id'])
+        self.assertEqual(first['deal']['source_ref'], source)
+        self.assertEqual(first['deal']['title'], 'Demonstration')
+
     def test_migration_preserves_previous_sales_and_publications(self):
         from hoard_link.sqlkit import Database
         import publishing

@@ -14,7 +14,7 @@ import mercator_family
 import mercator_links
 import publishing
 from hoard_link.agentkit import cap_result
-from website_forms import FORM_PROPERTIES
+from website_forms import FORM_PROPERTIES, PublicationError
 
 INSTRUCTIONS = (
     "Mercator's Hoard keeps the owner's publishing plan (reels, shorts, videos, Cults3D listings), the metrics of each post, "
@@ -364,6 +364,17 @@ def _crm_save(kind, args):
     return _crm_result(kind, _store(lambda c: crm.save(c, kind, args)))
 
 
+def _crm_from_submission(args):
+    inbox = _website("submissions", {"slug": args["slug"], "source": args["source"], "reference": args["reference"], "limit": 1})
+    item = next((row for row in inbox["submissions"]
+                 if row["source"] == args["source"] and row["reference"] == args["reference"]), None)
+    if not item:
+        raise PublicationError("unknown_submission", "The form submission is no longer available.")
+    deal, created = _store(lambda c: crm.deal_from_submission(c, item, args["company_id"]))
+    result = _crm_result("deal", deal) if created else {"ok": True, "deal": deal}
+    return {**result, "created": created}
+
+
 def _crm_patch(args):
     return _crm_result(args['kind'], _store(lambda c: crm.patch(
         c, args['kind'], args['id'], args['fields'])))
@@ -374,6 +385,10 @@ TOOLS.extend([
      "inputSchema": _schema({"kind": {"type": "string", "enum": ["company", "deal"]},
                               "id": STRING, "fields": {"type": "object"}}, ["kind", "id", "fields"]),
      "annotations": _ann(False, False), "run": _crm_patch},
+    {"name": "crm_deal_from_submission", "description": "Open or create the deal for a form submission. Use its slug, source and reference.",
+     "inputSchema": _schema({"slug": STRING, "source": STRING, "reference": STRING, "company_id": STRING},
+                            ["slug", "source", "reference", "company_id"]),
+     "annotations": _ann(False, True), "run": _crm_from_submission},
     {"name": "crm_company_save", "description": "Crear o editar una empresa/cliente con proyecto, responsable y referencia People (write).\nPara editar: id y expected_revision.",
      "inputSchema": _schema({**CRM_COMMON, "name": STRING, "segment": STRING}), "annotations": _ann(False, False), "run": lambda a: _crm_save('company', a)},
     {"name": "crm_deal_save", "description": "Crear o editar una oportunidad comercial: IA, desarrollo o encargo 3D (write).\nEtapas, importe estimado, probabilidad del propietario y próxima acción. Editar requiere expected_revision; ganado no es cobrado.",
@@ -444,7 +459,8 @@ TOOLS.extend([
     {"name": "website_submissions", "description": "Read private form submissions and their test flag. Lee los envíos del formulario.\n"
                                                 "Returns references, timestamps and fields, newest first. Filter by pending or handled.",
      "inputSchema": _schema({"slug": WEBSITE_SLUG, "limit": INTEGER, "offset": INTEGER,
-                             "state": {"type": "string", "enum": ["pending", "handled"]}}, ["slug"]),
+                             "state": {"type": "string", "enum": ["pending", "handled"]}, "source": STRING,
+                             "reference": STRING}, ["slug"]),
      "annotations": _ann(True), "run": lambda a: _website("submissions", a)},
     {"name": "website_submission_review", "description": "Mark a web form submission handled or make it pending again.\n"
                                                         "Use the source and reference returned by website_submissions.",

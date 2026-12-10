@@ -26,3 +26,5 @@ En una publicación programada o publicada, «Relacionado» consulta la memoria 
 ## Formularios web
 
 `website_submissions` devuelve `source`, `reference` y `handled` para cada envío. El filtro `state` admite `pending` y `handled`. `website_submission_review`, o `POST /api/websites/submissions/review`, pone o quita el estado tratado con `slug`, `source`, `reference` y `handled`. Repetir el estado conserva el mismo resultado.
+
+`crm_deal_from_submission`, o `POST /api/websites/submissions/deal`, crea o recupera una oportunidad a partir de `slug`, `source`, `reference` y `company_id`. La respuesta contiene la oportunidad y su referencia. El envío original tiene su propia dirección `hoard://mercator/submission/{slug}/{source}/{reference}`.

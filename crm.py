@@ -162,6 +162,19 @@ def patch(conn, kind, id, fields):
                              'expected_revision': current['revision']})
 
 
+def deal_from_submission(conn, submission, company_id):
+    source = submission['ref']
+    existing = conn.execute("SELECT id FROM crm_deals WHERE json_extract(body, '$.source_ref')=? ORDER BY rowid LIMIT 1",
+                            (source,)).fetchone()
+    if existing:
+        return get(conn, 'deal', existing['id']), False
+    fields = submission['fields']
+    title = str(fields.get('subject') or fields.get('category') or '').strip() or 'Envío de formulario'
+    notes = '\n'.join(f"{key}: {value}" for key, value in fields.items())
+    return save(conn, 'deal', {'company_id': company_id, 'title': title[:200], 'notes': notes[:8000],
+                               'source_ref': source}), True
+
+
 def activity_add(conn, args):
     deal = get(conn, 'deal', args['deal_id'])
     note = text(args.get('note'), 'note', 8000, True)

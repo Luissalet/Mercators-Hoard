@@ -36,6 +36,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 
 **Webs** (`/websites`)
 - En **Formularios** puedes ver pendientes o tratados, marcar un envío como tratado y volver a dejarlo pendiente. La clasificación conserva el contenido original del envío.
+- **Crear o abrir oportunidad** lleva un envío a Clientes. Elige la empresa y Mercator abre la oportunidad con el contenido y la dirección del formulario. Si ese envío ya tiene una oportunidad, se abre la existente.
 - Publica una carpeta o un ZIP local en una dirección fija de bucle local, con un servidor Python incluido opcional. Al publicar, **Arrancar Mercator con el Hub** solicita al Hub que habilite el arranque de Mercator. Webs muestra si Mercator arranca con el Hub o bajo demanda, o si el arranque con el Hub está en pausa o sin confirmar. Mercator recupera las webs activas al arrancar.
 - Usa el mismo identificador para actualizar el paquete en su dirección actual. Puedes despublicar o deshacer el último cambio y conservar el buzón de formularios de la web.
 - Los agentes pueden declarar una ruta POST para el formulario de una web estática, cotejar un envío sintético con el buzón y deshacer la prueba. También pueden exportar la revisión actual como ZIP y comprobar su huella con el SHA-256 devuelto.
