@@ -28,6 +28,8 @@ SECRETS = ("zenobia", "quarteroni", "caption-only", "notes-only", "hashtagonly",
 CASES = [
     ("hoard://mercator/post/41", None, "/publicacion#post-41"),
     ("hoard://mercator/post/41", "metrics", "/publicacion?view=metrics#post-41"),
+    ("hoard://mercator/post/41#comparison:1893582000,1893754800", None,
+     "/publicacion?view=metrics&compare_from=1893582000&compare_to=1893754800#post-41"),
     ("hoard://mercator/post/41", "finding:sample", "/publicacion?finding=sample#post-41"),
     ("hoard://mercator/sale-batch/imp-20261209091801123456-abcdef", None, "/?batch=imp-20261209091801123456-abcdef#ventas"),
     ("hoard://mercator/website/example-site", None, "/websites?site=example-site"),

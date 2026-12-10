@@ -188,24 +188,28 @@
       <section id="metrics-box" class="metrics-box" hidden>
         <h3 id="metrics-title" tabindex="-1">Métricas de esta publicación</h3>
         <section class="metric-comparison" aria-labelledby="compare-title">
-          <h4 id="compare-title">Comparar crecimiento</h4>
-          <p class="comparison-note" id="compare-help">Elige dos fechas. Se usa la última lectura guardada anterior o igual a cada fecha. El cambio no representa actividad diaria ni beneficio.</p>
+          <h4 id="compare-title" data-compare-en="Compare growth">Comparar crecimiento</h4>
+          <p class="comparison-note" id="compare-help" data-compare-en="Choose two dates. Each date uses the latest reading saved on or before it. The change describes the difference between readings.">Elige dos fechas. Se usa la última lectura guardada anterior o igual a cada fecha. El cambio describe la diferencia entre lecturas.</p>
           <form id="compare-form" class="compare-form" aria-describedby="compare-help">
-            <label>Fecha inicial <input id="compare-from" type="datetime-local" step="1" required></label>
-            <label>Fecha final <input id="compare-to" type="datetime-local" step="1" required></label>
-            <button type="submit" class="ghost">Comparar</button>
-            <button type="button" class="ghost" id="compare-all">Primera a última</button>
+            <label><span data-compare-en="Start date">Fecha inicial</span><input id="compare-from" type="datetime-local" step="1" required></label>
+            <label><span data-compare-en="End date">Fecha final</span><input id="compare-to" type="datetime-local" step="1" required></label>
+            <button type="submit" class="ghost" data-compare-en="Compare">Comparar</button>
+            <button type="button" class="ghost" id="compare-all" data-compare-en="First to last">Primera a última</button>
           </form>
           <p id="compare-message" class="form-message" role="status"></p>
           <div id="compare-result" hidden>
             <dl class="comparison-readings">
-              <div><dt>Lectura inicial utilizada</dt><dd id="compare-before"></dd><dd id="compare-before-creative"></dd></div>
-              <div><dt>Lectura final utilizada</dt><dd id="compare-after"></dd><dd id="compare-after-creative"></dd></div>
+              <div><dt data-compare-en="Starting reading">Lectura inicial utilizada</dt><dd id="compare-before"></dd><dd id="compare-before-creative"></dd></div>
+              <div><dt data-compare-en="Ending reading">Lectura final utilizada</dt><dd id="compare-after"></dd><dd id="compare-after-creative"></dd></div>
             </dl>
-            <button type="button" class="ghost" id="compare-send" hidden>Enviar estas lecturas a análisis</button>
+            <div class="comparison-actions">
+              <button type="button" class="ghost" id="compare-send" hidden data-compare-en="Send these readings to analysis">Enviar estas lecturas a análisis</button>
+              <span id="compare-copy"></span>
+            </div>
+            <p id="compare-copy-status" class="form-message" role="status"></p>
             <div class="table-wrap"><table class="comparison-table">
-              <caption>Cambios entre las dos lecturas</caption>
-              <thead><tr><th scope="col">Métrica</th><th scope="col">Inicio</th><th scope="col">Final</th><th scope="col">Cambio</th><th scope="col">Cambio %</th></tr></thead>
+              <caption data-compare-en="Changes between readings">Cambios entre las dos lecturas</caption>
+              <thead><tr><th scope="col" data-compare-en="Metric">Métrica</th><th scope="col" data-compare-en="Start">Inicio</th><th scope="col" data-compare-en="End">Final</th><th scope="col" data-compare-en="Change">Cambio</th><th scope="col" data-compare-en="Change %">Cambio %</th></tr></thead>
               <tbody id="compare-rows"></tbody>
             </table></div>
           </div>

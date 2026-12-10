@@ -93,6 +93,7 @@
     ],
     "open": [
       {"uri": "hoard://mercator/post/{id}", "locator": "metrics", "path": "/publicacion?view=metrics#post-{id}"},
+      {"uri": "hoard://mercator/post/{id}", "locator": "comparison:{from},{to}", "path": "/publicacion?view=metrics&compare_from={from}&compare_to={to}#post-{id}"},
       {"uri": "hoard://mercator/post/{id}", "locator": "finding:{finding}", "path": "/publicacion?finding={finding}#post-{id}"},
       {"uri": "hoard://mercator/post/{id}", "path": "/publicacion#post-{id}"},
       {"uri": "hoard://mercator/sale-batch/{id}", "path": "/?batch={id}#ventas"},

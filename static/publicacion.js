@@ -2,6 +2,12 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const STATUS_LABELS = {idea: "Idea", draft: "Borrador", scheduled: "Programada", published: "Publicada", archived: "Archivada"};
 const METRIC_LABELS = {views: "Visualizaciones", likes: "Me gusta", comments: "Comentarios", shares: "Compartidos", saves: "Guardados", sales: "Ventas"};
+const comparisonEnglish = window.mercatorFamilyView?.language === "en";
+const comparisonLocale = comparisonEnglish ? "en-GB" : "es-ES";
+const comparisonText = (es, en) => comparisonEnglish ? en : es;
+const comparisonLabels = comparisonEnglish
+  ? {views: "Views", likes: "Likes", comments: "Comments", shares: "Shares", saves: "Saves", sales: "Sales", revenue: "Revenue"}
+  : {...METRIC_LABELS, revenue: "Ingresos"};
 
 const state = {meta: null, posts: [], view: "calendar", cal: "month", cursor: new Date(), platform: "", q: "", editing: null, basedOn: null, csv: "", preview: null};
 let detailVersion = 0;
@@ -66,9 +72,9 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-function number(value) { return new Intl.NumberFormat("es-ES").format(value); }
-function money(value, currency) {
-  try { return new Intl.NumberFormat("es-ES", {style: "currency", currency}).format(Number(value)); }
+function number(value, locale = "es-ES") { return new Intl.NumberFormat(locale).format(value); }
+function money(value, currency, locale = "es-ES") {
+  try { return new Intl.NumberFormat(locale, {style: "currency", currency}).format(Number(value)); }
   catch { return `${value} ${currency}`; }
 }
 function pad(n) { return String(n).padStart(2, "0"); }
@@ -413,21 +419,33 @@ function closePostDetail() {
   if (location.hash.startsWith("#post-")) {
     const url = new URL(location.href);
     url.searchParams.delete("finding");
-    if (url.searchParams.get("view") === "metrics") url.searchParams.delete("view");
+    clearMetricsAddress(url);
     url.hash = "";
     history.replaceState(null, "", url);
   }
   $('[data-view][aria-selected="true"]').focus();
 }
 
-async function openDetailEditor(metrics = false) {
+function clearMetricsAddress(url) {
+  if (url.searchParams.get("view") !== "metrics") return;
+  for (const key of ["view", "compare_from", "compare_to"]) url.searchParams.delete(key);
+}
+
+function linkedComparison(params) {
+  const start = params.get("compare_from"), end = params.get("compare_to");
+  if (!/^-?\d{1,13}$/.test(start) || !/^-?\d{1,13}$/.test(end)) return null;
+  const from = new Date(Number(start) * 1000), to = new Date(Number(end) * 1000);
+  return Number.isFinite(from.getTime()) && Number.isFinite(to.getTime()) && from <= to ? {from, to} : null;
+}
+
+async function openDetailEditor(metrics = false, range = null) {
   const post = selectedDetail;
   if (!post) return;
   try {
     await loadMetadata();
     if (selectedDetail?.id !== post.id) return;
     returnFromMetrics = metrics;
-    openEditor({...post});
+    openEditor({...post}, null, null, range);
     if (metrics) $("#editor-metrics").click();
   } catch {
     if (selectedDetail?.id === post.id) $("#post-detail-status").textContent = window.mercatorFamilyView.words("failed");
@@ -458,7 +476,7 @@ async function sharePostCard() {
   }
 }
 
-function openEditor(post, preset, origin) {
+function openEditor(post, preset, origin, range = null) {
   editorVersion += 1;
   state.editing = post || null;
   state.basedOn = origin || null;
@@ -487,9 +505,14 @@ function openEditor(post, preset, origin) {
   comparisonSelection = null;
   $("#compare-result").hidden = true;
   $(".metric-comparison").removeAttribute("aria-busy");
-  $("#compare-message").textContent = "Cargando lecturas…";
+  $("#compare-message").textContent = comparisonText("Cargando lecturas…", "Loading readings…");
   updateCounters(); showMedia(post);
-  if (post) loadMetrics(post.id);
+  const version = editorVersion;
+  if (post) void loadMetrics(post.id, range).catch(() => {
+    if (version === editorVersion) $("#compare-message").textContent = comparisonText(
+      "No se han podido cargar las lecturas. Reabre las métricas para reintentar.",
+      "Could not load the readings. Reopen metrics to retry.");
+  });
   if (!$("#editor").open) $("#editor").showModal();
   if (post) history.replaceState(null, "", "#post-" + post.id);
   else history.replaceState(null, "", location.pathname);
@@ -624,7 +647,7 @@ async function savePost(extra) {
   } catch (error) { message.textContent = error.message; }
 }
 
-async function loadMetrics(postId) {
+async function loadMetrics(postId, range = null) {
   const version = editorVersion;
   const data = await api(`/api/posts/${postId}`);
   if (version !== editorVersion || state.editing?.id !== postId) return;
@@ -651,41 +674,44 @@ async function loadMetrics(postId) {
     comparisonSelection = null;
     $(".metric-comparison").removeAttribute("aria-busy");
     $("#compare-result").hidden = true;
-    $("#compare-message").textContent = "Añade lecturas aquí o impórtalas desde CSV para comparar su evolución.";
+    $("#compare-message").textContent = comparisonText("Añade o importa lecturas para comparar su evolución.", "Add or import readings to compare growth.");
   } else {
-    if (changedPost || !$("#compare-from").value || !$("#compare-to").value) setComparisonRange();
-    await compareMetrics();
+    if (range || changedPost || !$("#compare-from").value || !$("#compare-to").value) setComparisonRange(range);
+    await compareMetrics(range);
   }
 }
 
-function setComparisonRange() {
+function setComparisonRange(range = null) {
   function localDateTime(ts) {
     const date = new Date(ts);
     return `${dayKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
   }
   if (!comparisonRows.length) return;
-  $("#compare-from").value = localDateTime(comparisonRows[0].ts);
-  $("#compare-to").value = localDateTime(comparisonRows[comparisonRows.length - 1].ts);
+  $("#compare-from").value = localDateTime(range?.from || comparisonRows[0].ts);
+  $("#compare-to").value = localDateTime(range?.to || comparisonRows[comparisonRows.length - 1].ts);
 }
 
-async function compareMetrics() {
+async function compareMetrics(range = null) {
   const request = ++comparisonRequest, postId = state.editing?.id, version = editorVersion;
   const result = $("#compare-result"), message = $("#compare-message"), section = $(".metric-comparison");
+  const family = window.mercatorFamilyView;
   comparisonSelection = null;
   result.hidden = true;
   section.removeAttribute("aria-busy");
-  const from = new Date($("#compare-from").value), to = new Date($("#compare-to").value);
+  const from = range?.from || new Date($("#compare-from").value);
+  const to = range?.to || new Date($("#compare-to").value);
   if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from > to) {
-    message.textContent = "Elige dos fechas válidas; la fecha final debe ser igual o posterior a la inicial.";
+    message.textContent = comparisonText("Elige dos fechas válidas. La fecha final debe ser igual o posterior a la inicial.", "Choose two valid dates. The end must be on or after the start.");
     return;
   }
-  message.textContent = "Comparando lecturas…";
+  message.textContent = comparisonText("Comparando lecturas…", "Comparing readings…");
   section.setAttribute("aria-busy", "true");
   try {
     const data = await api("/api/posts/metrics/compare", {post_id: postId, from_ts: from.toISOString(), to_ts: to.toISOString()});
     if (request !== comparisonRequest || version !== editorVersion || state.editing?.id !== postId) return;
     function reading(snapshot) {
-      return snapshot ? `${new Date(snapshot.ts).toLocaleString("es-ES", {dateStyle: "medium", timeStyle: "long"})} · #${snapshot.id}` : "Sin lectura anterior a esta fecha";
+      return snapshot ? `${new Date(snapshot.ts).toLocaleString(comparisonLocale, {dateStyle: "medium", timeStyle: "long"})} · #${snapshot.id}`
+        : comparisonText("Sin lectura anterior a esta fecha", "No reading on or before this date");
     }
     $("#compare-before").textContent = reading(data.before_snapshot);
     $("#compare-after").textContent = reading(data.after_snapshot);
@@ -698,26 +724,43 @@ async function compareMetrics() {
       };
     }
     $("#compare-send").hidden = !comparisonSelection;
+    const copyStatus = $("#compare-copy-status");
+    copyStatus.textContent = "";
+    const copy = family.copyButton(data.comparison_uri, family.language, copyStatus);
+    copy.className = "ghost";
+    copy.textContent = comparisonText("Copiar dirección de la comparación", "Copy comparison address");
+    $("#compare-copy").replaceChildren(copy);
     const body = $("#compare-rows"); body.replaceChildren();
-    for (const [key, label] of [...Object.entries(METRIC_LABELS), ["revenue", "Ingresos"]]) {
+    const missing = comparisonText("Sin dato", "No data");
+    const percentFormat = new Intl.NumberFormat(comparisonLocale, {style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero"});
+    for (const [key, label] of Object.entries(comparisonLabels)) {
       const value = key === "revenue" ? data.revenue : data.metrics[key];
-      const format = (amount, currency) => amount == null ? "Sin dato" : key === "revenue" ? money(amount, currency) : number(amount);
+      const format = (amount, currency) => amount == null ? missing : key === "revenue" ? money(amount, currency, comparisonLocale) : number(amount, comparisonLocale);
       const signed = (amount, currency) => `${Number(amount) > 0 ? "+" : ""}${format(amount, currency)}`;
-      const delta = value.delta == null ? value.reason === "currency_mismatch" ? "Distinta moneda" : "Sin dato" : signed(value.delta, value.currency);
-      const percent = value.percent_change == null ? value.reason === "zero_baseline" ? "Base cero" : "—" : `${value.percent_change > 0 ? "+" : ""}${new Intl.NumberFormat("es-ES", {maximumFractionDigits: 2}).format(value.percent_change)} %`;
+      const delta = value.delta == null
+        ? value.reason === "currency_mismatch" ? comparisonText("Distinta moneda", "Different currencies") : missing
+        : signed(value.delta, value.currency);
+      const percent = value.percent_change == null
+        ? value.reason === "zero_baseline" ? comparisonText("Base cero", "Zero baseline") : "—"
+        : percentFormat.format(value.percent_change / 100);
       const row = el("tr"), heading = el("th", "", label); heading.scope = "row"; row.append(heading);
       const trend = value.delta == null || Number(value.delta) === 0 ? "" : Number(value.delta) > 0 ? "increase" : "decrease";
       for (const [text, className] of [[format(value.before, value.before_currency), ""], [format(value.after, value.after_currency), ""], [delta, trend], [percent, trend]]) row.append(el("td", className, text));
       body.append(row);
     }
-    message.textContent = !data.before_snapshot || !data.after_snapshot
-      ? "Falta una lectura para alguna de las fechas. Elige otra fecha o añade una lectura."
-      : data.before_snapshot.id === data.after_snapshot.id
-        ? "Ambas fechas utilizan la misma lectura. Añade otra lectura o amplía el intervalo para ver crecimiento."
-        : "Los datos ausentes siguen como «Sin dato». Una base cero no tiene cambio porcentual.";
+    message.textContent = "";
+    if (!data.before_snapshot || !data.after_snapshot) {
+      message.textContent = comparisonText("Falta una lectura para alguna de las fechas. Elige otra fecha o añade una lectura.",
+        "A reading is missing for one of the dates. Choose a different date or add a reading.");
+    } else if (data.before_snapshot.id === data.after_snapshot.id) {
+      message.textContent = comparisonText("Ambas fechas usan la misma lectura. Amplía el intervalo para ver la evolución.",
+        "Both dates use the same reading. Choose a wider range to see changes.");
+    }
     result.hidden = false;
-  } catch (error) {
-    if (request === comparisonRequest && version === editorVersion) message.textContent = error.message;
+    if (range) family.arrive(section, comparisonText("Comparación de métricas", "Metric comparison"));
+  } catch {
+    if (request === comparisonRequest && version === editorVersion) message.textContent = comparisonText(
+      "No se han podido comparar las lecturas. Reintenta.", "Could not compare the readings. Retry.");
   } finally {
     if (request === comparisonRequest) section.removeAttribute("aria-busy");
   }
@@ -874,7 +917,7 @@ function wire() {
     if (transfer && selectedDetail?.id !== transfer.post.id) showPostDetail(transfer.post, false, false);
     if (selectedDetail) {
       const url = new URL(location.href);
-      if (url.searchParams.get("view") === "metrics") url.searchParams.delete("view");
+      clearMetricsAddress(url);
       url.hash = "post-" + selectedDetail.id;
       history.replaceState(null, "", url);
       if (transfer) window.mercatorCampaign.openDataset(transfer.range);
@@ -952,9 +995,11 @@ function wire() {
   $("#metric-pick").addEventListener("change", () => { if (state.editing) loadMetrics(state.editing.id); });
   $("#compare-form").addEventListener("submit", event => { event.preventDefault(); void compareMetrics(); });
   $("#compare-all").addEventListener("click", () => { setComparisonRange(); void compareMetrics(); });
-  const compareSend = $("#compare-send");
-  if (window.mercatorFamilyView.language === "en") compareSend.textContent = "Send these readings to analysis";
-  compareSend.addEventListener("click", () => {
+  if (comparisonEnglish) {
+    $(".metric-comparison").lang = "en";
+    for (const element of document.querySelectorAll("[data-compare-en]")) element.textContent = element.dataset.compareEn;
+  }
+  $("#compare-send").addEventListener("click", () => {
     if (!comparisonSelection || !state.editing) return;
     comparisonTransfer = {post: state.editing, range: comparisonSelection};
     $("#editor").close();
@@ -1017,7 +1062,8 @@ async function openFromHash(arrived = true) {
       heading.focus();
     } else if (response.ok && data.post) {
       showPostDetail(data.post, arrived);
-      if (arrived && new URLSearchParams(location.search).get("view") === "metrics") $("#post-detail-metrics").click();
+      const params = new URLSearchParams(location.search);
+      if (arrived && params.get("view") === "metrics") void openDetailEditor(true, linkedComparison(params));
     }
     else throw new Error("Publication could not be read");
   } catch {

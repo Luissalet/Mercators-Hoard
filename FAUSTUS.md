@@ -4,7 +4,7 @@
 
 `campaign_draft_from_asset` recibe un encargo familiar v1 con `asset`, `creative`, `channel` y `caption` dentro de `payload`. Guarda el borrador y la referencia de la pieza en una transacción. `family_delivery_get` recupera el resultado por el mismo `request_id`. La interfaz y `post_campaign_get` muestran el origen y las revisiones creativas.
 
-`post_campaign_revision_save` vincula la pieza desde `effective_at`. `post_metrics_compare` devuelve `before_creative` y `after_creative` según la fecha real de cada lectura. El localizador `metrics` de la publicación abre su gráfica.
+`post_campaign_revision_save` vincula la pieza desde `effective_at`. `post_metrics_compare` devuelve `before_creative` y `after_creative` según la fecha real de cada lectura. El localizador `metrics` de la publicación abre su gráfica. `comparison_uri` abre la comparación con las dos fechas elegidas, codificadas en UTC como segundos desde el inicio de la época Unix en `comparison:{from},{to}`.
 
 `attach_finding` recibe un encargo v1 con `target`, `chart`, `figure`, `rows` y `period`. Devuelve la publicación con un localizador `finding:{id}` que lleva al hallazgo. La ficha conserva la revisión y el localizador de las filas.
 

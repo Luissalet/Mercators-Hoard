@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 from bisect import bisect_right
+from datetime import datetime
 
 import publishing
 from hoard_link import fam_open
@@ -201,7 +202,10 @@ def compare(conn, args):
     result = publishing.compare_metrics(conn, args["post_id"], args["from_ts"], args["to_ts"])
     post = conn.execute("SELECT id, created_at, published_at FROM posts WHERE id=?", (result["post_id"],)).fetchone()
     revisions = revisions_for(conn, post)
-    return {**result, "before_creative": revision_at(revisions, result["before_snapshot"]),
+    start = int(datetime.fromisoformat(result["from_ts"]).timestamp())
+    end = int(datetime.fromisoformat(result["to_ts"]).timestamp())
+    return {**result, "comparison_uri": f"{result['ref']}#comparison:{start},{end}",
+            "before_creative": revision_at(revisions, result["before_snapshot"]),
             "after_creative": revision_at(revisions, result["after_snapshot"])}
 
 

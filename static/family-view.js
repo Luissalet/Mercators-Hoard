@@ -57,13 +57,12 @@
       .open(link, {tab: event.button === 1 || event.ctrlKey || event.metaKey});
   }
 
-  function copyButton(uri, lang = language) {
+  function copyButton(uri, lang = language, status = document.getElementById("family-arrival")) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = words("copy", lang);
     button.lang = lang;
     button.addEventListener("click", async () => {
-      const status = document.getElementById("family-arrival");
       status.lang = lang;
       try {
         await navigator.clipboard.writeText(uri);
