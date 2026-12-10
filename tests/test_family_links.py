@@ -176,11 +176,19 @@ class RelatedTests(Base):
             self.assertNotIn(secret, json.dumps(call, ensure_ascii=False).lower())
         self.assertLessEqual(len(call["query"]), fam_related.MAX_QUERY_CHARS)
 
-    def test_the_scope_is_work_whatever_the_page_asks_and_mercator_is_left_out(self):
+    def test_the_server_selects_the_scope_and_leaves_out_its_own_items(self):
         post = self.new_post()
         _, body, _ = self.get_json(f"/api/family/related?uri=hoard://mercator/post/{post['id']}&scope=personal")
-        self.assertEqual(self.calls[0]["scope"], {"sphere": "work"})
-        self.assertEqual([item["uri"] for item in body["items"]], ["hoard://vulcan/model/m1"])     # no mercator, no personal, no project
+        [call] = self.calls
+        expected = ["hoard://vulcan/model/m1"]
+        if hasattr(fam_related, "ALL_SCOPE"):
+            self.assertEqual(call["options"]["scope_mode"], "all")
+            self.assertIsNone(call["scope"])
+            expected += ["hoard://links/link/l1", "hoard://atlas/project/p1"]
+            self.assertEqual(body["items"][-1]["scope"]["project"], "atlas:p1")
+        else:
+            self.assertEqual(call["scope"], {"sphere": "work"})
+        self.assertEqual([item["uri"] for item in body["items"]], expected)
         self.assertEqual(body["apps"][0]["name"], "Vulcan's Hoard")
         self.assertFalse(body["apps"][0].get("icon"))
 

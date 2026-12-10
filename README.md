@@ -91,7 +91,7 @@ Events include `mercator.post.scheduled`, `mercator.post.published`, `mercator.p
 
 **Open by URI.** The manifest declares addresses for posts, companies, deals, websites and sales batches. Each link opens and focuses the item, with an action to copy its address. Family agenda follow-ups open their deal.
 
-**Related across the family.** The reading view for a scheduled or published post shows related items. The server uses the saved title as the query and excludes results from Mercator. With `MERCATOR_KNOWLEDGE_BACKEND=shadow`, post reads check for a matching central-memory card in the background. Mercator remains the source and `/api/health` reports the last check.
+**Related across the family.** The reading view for a scheduled or published post shows related items. The server searches all spheres using the saved title and lists the project or sphere of each result. Mercator's own items are excluded. With `MERCATOR_KNOWLEDGE_BACKEND=shadow`, post reads check for a matching central-memory card in the background. Mercator remains the source and `/api/health` reports the last check.
 
 **Family links.** A `hoard://` reference shown as text becomes a link that opens the item in the app that owns it: the media reference of a publication and the source reference of a CRM activity. The label asks the central memory for the title of that one URI (`GET /api/family/open/describe`); opening goes through the Hub. Routes: `GET /api/family/related`, `GET /api/family/related/open`, `GET` and `POST /api/family/open`, `GET /api/family/open/describe` and the two scripts (`/api/family/related.js`, `/api/family/uri-links.js`), all behind the same request guard as the rest of the API (`mercator_links.py`).
 

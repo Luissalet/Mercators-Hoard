@@ -13,8 +13,8 @@ Rules of «related» here:
   ignored. A publication without a title asks nothing.
 * **The CRM is never asked about**: companies, opportunities and their activity are refused
   (``reason: "declined"``), and so is every URI that is not a publication of this app.
-* **The scope is imposed**: the ``work`` sphere, the one the CRM's agenda items already use. The page's ``scope``
-  parameter is ignored and Mercator's own items are left out of the answer.
+* **Related items are read across all scopes** when supported by the shared client. Older clients use the
+  ``work`` sphere. The server selects the scope and leaves out Mercator's own items.
 """
 
 from __future__ import annotations
@@ -94,8 +94,10 @@ def related_answer(read_post: ReadPost, query: dict[str, str]) -> dict[str, Any]
         limit = int(query.get("limit") or fam_related.DEFAULT_LIMIT)
     except ValueError:
         limit = fam_related.DEFAULT_LIMIT
-    return fam_related.related(uri=asked["uri"], title=asked["title"], text=None, scope=SCOPE,
-                               exclude_app=APP, limit=limit, timeout_s=RELATED_TIMEOUT_S)
+    return fam_related.related(
+        uri=asked["uri"], title=asked["title"], text=None, scope=getattr(fam_related, "ALL_SCOPE", SCOPE),
+        exclude_app=APP, limit=limit, timeout_s=RELATED_TIMEOUT_S,
+    )
 
 
 def shadow_health() -> dict:
