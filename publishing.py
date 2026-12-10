@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -303,6 +303,33 @@ def list_posts(conn, status: str = "", platform: str = "", date_from: str = "", 
 
 
 # ---------------------------------------------------------------- writes
+
+def queue(conn, now: datetime | None = None) -> dict:
+    """Return outstanding publishing work independently of the calendar page."""
+    now = now or datetime.now().astimezone()
+    today, horizon = now.date(), now.date() + timedelta(days=7)
+    groups = {key: {'count': 0, 'items': []} for key in ('overdue', 'upcoming', 'unscheduled')}
+    rows = conn.execute("""SELECT id, title, caption, status, platform, scheduled_at FROM posts
+        WHERE status IN ('idea', 'draft', 'scheduled') ORDER BY scheduled_at, updated_at DESC, id DESC""")
+    for row in rows:
+        scheduled = row['scheduled_at']
+        if row['status'] != 'scheduled' or not scheduled:
+            key = 'unscheduled'
+        else:
+            moment = datetime.fromisoformat(scheduled)
+            local_day = moment.astimezone(now.tzinfo).date() if moment.tzinfo else moment.date()
+            if local_day > horizon:
+                continue
+            cutoff = now if moment.tzinfo else now.replace(tzinfo=None)
+            overdue = moment.date() < today if len(scheduled) == 10 else moment < cutoff
+            key = 'overdue' if overdue else 'upcoming'
+        group = groups[key]
+        group['count'] += 1
+        if len(group['items']) < 10:
+            group['items'].append({'id': row['id'], 'ref': post_ref(row['id']), 'platform': row['platform'],
+                                   'title': row['title'] or row['caption'][:80], 'scheduled_at': scheduled})
+    return groups
+
 
 def upsert_post(conn, args: dict) -> tuple[dict, dict | None, bool]:
     """Create or update a post. Returns ``(post, previous, created)``; only keys present in ``args`` change."""

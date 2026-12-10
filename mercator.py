@@ -679,6 +679,10 @@ class Handler(BaseHTTPRequestHandler):
                 with reading() as conn:
                     totals = publishing.stats(conn, query.get("platform", ""))
                 self._json(200, totals)
+            elif path == "/api/posts/queue":
+                with reading() as conn:
+                    items = publishing.queue(conn)
+                self._json(200, items)
             elif path == "/api/posts/calendar.ics":
                 import calendar_export
                 if set(query) - {'from', 'to', 'platform', 'q'}:

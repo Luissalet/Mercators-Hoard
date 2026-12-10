@@ -52,6 +52,21 @@ class Base(unittest.TestCase):
 
 
 class PostsTests(Base):
+    def test_queue_lists_outstanding_posts_by_schedule(self):
+        examples = (
+            ("Late", "scheduled", "2030-01-02T09:00:00+01:00"),
+            ("Today", "scheduled", "2030-01-02"),
+            ("In eight days", "scheduled", "2030-01-10"),
+            ("Draft", "draft", None),
+            ("Published", "published", None),
+        )
+        for title, status, scheduled_at in examples:
+            self.call("post_upsert", title=title, status=status, scheduled_at=scheduled_at, platform="youtube")
+        with mercator.reading() as conn:
+            queue = publishing.queue(conn, datetime.fromisoformat("2030-01-02T10:00:00+01:00"))
+        self.assertEqual([[row["title"] for row in queue[key]["items"]] for key in ("overdue", "upcoming", "unscheduled")],
+                         [["Late"], ["Today"], ["Draft"]])
+
     def test_create_edit_and_validation(self):
         made = self.call("post_upsert", platform="instagram_reel", title="Pikachu", caption="Hola", hashtags="#Pokemon, #3dprint #pokemon")
         post = made["post"]

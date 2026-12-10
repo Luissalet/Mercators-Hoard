@@ -392,6 +392,13 @@ TOOLS.extend([
      "inputSchema": _schema(CRM_FILTERS), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.export(c, a), write=False)},
 ])
 TOOLS.append({
+    "name": "posts_queue",
+    "description": "List overdue, upcoming (seven days) and unscheduled publications. Read-only.\n"
+                   "Devuelve recuentos y enlaces para la cola de publicaciones.",
+    "inputSchema": _schema({}),
+    "annotations": _ann(True), "run": lambda _: _store(publishing.queue, write=False),
+})
+TOOLS.append({
     "name": "posts_calendar_export",
     "description": "Export scheduled publications as an iCalendar (.ics) download, without changing posts.\n"
                    "Optional from/to are inclusive stored calendar dates YYYY-MM-DD; platform and q narrow the schedule. "

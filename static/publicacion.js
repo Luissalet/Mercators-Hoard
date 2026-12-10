@@ -7,6 +7,7 @@ const state = {meta: null, posts: [], view: "calendar", cal: "month", cursor: ne
 let detailVersion = 0;
 let selectedDetail = null;
 let relatedTimer = 0;
+let queueVersion = 0;
 let formBaseline = {};
 let editorVersion = 0;
 let comparisonPost = null;
@@ -106,6 +107,44 @@ async function load() {
     say(`${number(state.posts.length)} publicaciones`);
     render();
   } catch (error) { say(error.message); }
+  if ($("#post-queue").open) void loadQueue();
+}
+
+async function loadQueue() {
+  const generation = ++queueVersion, output = $("#post-queue-items"), status = $("#post-queue-status");
+  const english = window.mercatorFamilyView.language === "en";
+  const words = english
+    ? {overdue: "Overdue", upcoming: "Next seven days", unscheduled: "Unscheduled", empty: "No publications in the queue.",
+      loading: "Loading publications…", failed: "The queue could not be loaded.", retry: "Retry", noTitle: "Untitled publication"}
+    : {overdue: "Atrasadas", upcoming: "Próximos siete días", unscheduled: "Sin programar", empty: "No hay publicaciones en la cola.",
+      loading: "Cargando publicaciones…", failed: "No se ha podido cargar la cola.", retry: "Reintentar", noTitle: "Publicación sin título"};
+  status.textContent = words.loading;
+  output.replaceChildren();
+  try {
+    const groups = await api("/api/posts/queue");
+    if (generation !== queueVersion) return;
+    for (const [key, {count, items}] of Object.entries(groups)) {
+      if (!count) continue;
+      const section = el("section"), list = el("ul");
+      section.append(el("h3", "", words[key] + " (" + count + ")"), list);
+      for (const item of items) {
+        const row = el("li"), button = el("button", "ghost", item.title || words.noTitle);
+        button.type = "button";
+        button.onclick = () => openPostDetail(item.id);
+        row.append(button, el("small", "", [platformLabel(item.platform), item.scheduled_at].filter(Boolean).join(" · ")));
+        list.append(row);
+      }
+      output.append(section);
+    }
+    status.textContent = output.childElementCount ? "" : words.empty;
+  } catch {
+    if (generation !== queueVersion) return;
+    status.textContent = words.failed;
+    const retry = el("button", "ghost", words.retry);
+    retry.type = "button";
+    retry.onclick = () => void loadQueue();
+    output.append(retry);
+  }
 }
 
 function render() {
@@ -672,6 +711,10 @@ async function exportCalendar() {
 }
 
 function wire() {
+  const queue = $("#post-queue"), english = window.mercatorFamilyView?.language === "en";
+  queue.lang = english ? "en" : "es";
+  if (english) $("#post-queue-title").textContent = "Publishing queue";
+  queue.addEventListener("toggle", () => { if (queue.open) void loadQueue(); });
   $("#media-post-form").addEventListener("submit", prepareMediaPost);
   $("#media-post-form").addEventListener("input", invalidateMediaPost);
   $("#media-post-form").addEventListener("change", invalidateMediaPost);

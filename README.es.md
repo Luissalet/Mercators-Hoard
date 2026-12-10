@@ -25,6 +25,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 - `catalog_from_vulcan` pide a Vulcan su catálogo de fichas y lo incorpora (requiere Vulcan en marcha).
 
 **Publicación** (`/publicacion`)
+- **Cola de publicaciones** reúne las programadas atrasadas, las próximas de siete días y las ideas y borradores sin programar. Muestra los recuentos y permite abrir cada ficha directamente.
 - Registra la plataforma (Instagram Reel/post, TikTok, YouTube Short/vídeo, X, Cults3D, otra), el título, el texto, los hashtags, la referencia al medio, el estado (idea, borrador, programada, publicada, archivada), las fechas, la URL y las notas. Las referencias como `hoard://lumiere/render/<id>`, `hoard://prospero/production/<id>` y `hoard://vulcan/model/<id>` se muestran como texto. Para ver una vista previa, guarda la publicación con la ruta absoluta de una imagen o un vídeo local compatible.
 - Calendario semanal o mensual y tablero por estado, con contador de caracteres por plataforma y botón para copiar el texto. Programar o **Marcar publicada** actualiza el registro local. Publica el contenido por separado en la plataforma.
 - **Desde un medio** crea o localiza el borrador de una referencia (si ya existe uno no archivado se devuelve sin cambios). **Usar como base** abre un borrador nuevo y editable a partir de una publicación guardada sin arrastrar fechas, URL ni métricas.
