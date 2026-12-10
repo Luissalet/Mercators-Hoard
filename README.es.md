@@ -25,6 +25,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 - `catalog_from_vulcan` pide a Vulcan su catálogo de fichas y lo incorpora (requiere Vulcan en marcha).
 
 **Publicación** (`/publicacion`)
+- Los borradores recibidos de otras aplicaciones conservan el material y su revisión creativa. En **Origen y revisiones** puedes abrir ambos y seguir editando el texto en Mercator.
 - **Cola de publicaciones** reúne las programadas atrasadas, las próximas de siete días y las ideas y borradores sin programar. Muestra los recuentos y permite abrir cada ficha directamente.
 - **Guardar en la memoria central** comparte la ficha de una publicación programada o publicada con título, estado, plataforma, fechas y dirección de origen. El resultado distingue el guardado del envío pendiente.
 - En **Desde un medio** puedes buscar material de otras aplicaciones en la memoria central, abrir el origen y usar el resultado para crear o recuperar su publicación.

@@ -370,6 +370,7 @@ function showPostDetail(post, arrived = false, focus = true) {
     text.append(section);
   }
   family.enhance(text);
+  void window.mercatorCampaign.show(post.id);
   const related = $("#post-related");
   related.lang = detail.lang;
   const canAsk = Boolean(post.title?.trim()) && ["scheduled", "published"].includes(post.status);
@@ -392,6 +393,7 @@ function showPostDetail(post, arrived = false, focus = true) {
 function closePostDetail() {
   detailVersion += 1;
   selectedDetail = null;
+  window.mercatorCampaign.clear();
   $("#post-detail").hidden = true;
   $("#post-related").removeAttribute("uri");
   $("#post-related-status").hidden = true;
@@ -926,6 +928,7 @@ async function openFromHash(arrived = true) {
   if ($("#editor").open) return;
   const version = ++detailVersion, family = window.mercatorFamilyView, words = family.words;
   selectedDetail = null;
+  window.mercatorCampaign.clear();
   const detail = $("#post-detail"), heading = $("#post-detail-title"), edit = $("#post-detail-edit");
   detail.lang = family.language;
   detail.hidden = false;

@@ -7,6 +7,7 @@ import asyncio
 import re
 from typing import Any, Callable
 
+import campaign
 import cults_catalog
 import calendar_export
 import crm
@@ -154,6 +155,15 @@ def post_draft_from_media(args: dict) -> dict:
                                                        "title": post["title"][:120]})
         _after_write(post, None)
     return {"ok": True, "created": created, "post_id": post["id"], "post": post}
+
+
+def campaign_draft_from_asset(args: dict) -> dict:
+    receipt, post = _store(lambda c: campaign.create_draft(c, args))
+    if post:
+        mercator_family.emit("mercator.post.drafted", {"post_id": post["id"], "ref": post["ref"],
+                                                       "media_ref": post["media_ref"], "title": post["title"][:120]})
+        _after_write(post, None)
+    return receipt
 
 
 def sales_batch_get(args: dict) -> dict:
@@ -533,6 +543,23 @@ TOOLS.extend([
                     "Use the undo token from website_form_check.",
      "inputSchema": _schema({"slug": WEBSITE_SLUG, "undo_token": STRING}, ["slug", "undo_token"]),
      "annotations": _ann(False, True), "run": lambda a: _website("form_check_undo", a)},
+])
+
+TOOLS.extend([
+    {"name": "campaign_draft_from_asset", "description": "Receive a creative asset as a publication draft.\n"
+     "Conserva la revisión creativa, su localizador y el texto preparado para el canal.",
+     "inputSchema": _schema({**campaign.CONTEXT_SCHEMA, "payload": _schema(
+         {"asset": campaign.ASSET_SCHEMA, "creative": campaign.REF_SCHEMA, "channel": STRING, "caption": STRING,
+          "title": STRING}, ["asset", "creative", "channel", "caption"])}, [*campaign.CONTEXT_KEYS, "payload"]),
+     "annotations": _ann(False, True), "run": campaign_draft_from_asset},
+    {"name": "family_delivery_get", "description": "Read the confirmed receipt for a family delivery. Read-only.\n"
+     "Recupera el resultado por identificador de entrega.",
+     "inputSchema": _schema({"request_id": STRING}, ["request_id"]), "annotations": _ann(True),
+     "run": lambda args: _store(lambda c: campaign.receipt(c, args["request_id"]), write=False)},
+    {"name": "post_campaign_get", "description": "Read the source and creative revisions of a publication. Read-only.\n"
+     "Consulta el origen y las revisiones creativas de la ficha.",
+     "inputSchema": _schema({"post_id": INTEGER}, ["post_id"]), "annotations": _ann(True),
+     "run": lambda args: _store(lambda c: campaign.details(c, args["post_id"]), write=False)},
 ])
 
 TOOLS_BY_NAME = {t["name"]: t for t in TOOLS}

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/publicacion.css">
   <script src="/copilot-context.js" defer></script>
   <script src="/publication-draft.js" defer></script>
+  <script src="/campaign.js" defer></script>
   <script src="/publicacion.js" defer></script>
   <script type="module" src="/api/family/related.js"></script>
   <script type="module" src="/api/family/uri-links.js"></script>
@@ -79,6 +80,11 @@
         </div>
         <p id="post-detail-status" role="status"></p>
         <div id="post-detail-text"></div>
+        <section id="campaign" class="post-campaign" aria-labelledby="campaign-title" hidden>
+          <h3 id="campaign-title">Origen y revisiones</h3>
+          <p id="campaign-status" role="status"></p>
+          <div id="campaign-origin"></div>
+        </section>
         <p id="post-share-status" role="status" hidden></p>
         <p id="post-related-status" role="status" hidden></p>
         <hoard-related id="post-related" class="post-related" limit="6" hidden></hoard-related>

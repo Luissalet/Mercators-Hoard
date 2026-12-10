@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, urlsplit
 if __name__ == "__main__":  # modules that ``import mercator`` must get this running copy, not a second one
     sys.modules.setdefault("mercator", sys.modules["__main__"])
 
+import campaign
 import cults_catalog
 import crm
 import mercator_family
@@ -113,9 +114,7 @@ def _add_batch_columns(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN batch TEXT")
 
 
-# Every step is idempotent (``IF NOT EXISTS``, a column added only when missing), so a store created by an older version, which
-# has no ``schema_version`` table, simply runs both and ends at version 2.
-MIGRATIONS = [CORE_SCHEMA + publishing.SCHEMA + cults_catalog.SCHEMA, _add_batch_columns, crm.SCHEMA]
+MIGRATIONS = [CORE_SCHEMA + publishing.SCHEMA + cults_catalog.SCHEMA, _add_batch_columns, crm.SCHEMA, campaign.SCHEMA]
 
 _databases: dict[str, Database] = {}
 _databases_lock = threading.Lock()
@@ -493,6 +492,7 @@ def background_refresh(stop: threading.Event) -> None:
 
 
 STATIC_FILES = {
+    "/campaign.js": ("campaign.js", "text/javascript; charset=utf-8"),
     "/copilot-context.js": ("copilot-context.js", "text/javascript; charset=utf-8"),
     "/family-view.js": ("family-view.js", "text/javascript; charset=utf-8"),
     "/crm.js": ("crm.js", "text/javascript; charset=utf-8"),
@@ -683,6 +683,12 @@ class Handler(BaseHTTPRequestHandler):
                 with reading() as conn:
                     items = publishing.queue(conn)
                 self._json(200, items)
+            elif path == "/api/posts/campaign":
+                with reading() as conn:
+                    self._json(200, campaign.details(conn, query.get("id")))
+            elif path == "/api/family/delivery":
+                with reading() as conn:
+                    self._json(200, campaign.receipt(conn, query.get("request_id")))
             elif path == "/api/posts/media-sources":
                 self._json(200, mercator_links.find_media_sources(query.get("q", "")))
             elif path == "/api/posts/calendar.ics":
@@ -814,6 +820,8 @@ class Handler(BaseHTTPRequestHandler):
                           "/api/websites/undo": "website_undo"}
         if path in website_routes:
             return self._post_website(website_routes[path])
+        if path == "/api/posts/campaign/draft":
+            return self._post_website("campaign_draft_from_asset")
         routes = {"/api/refresh", "/api/sales/import", "/api/posts", "/api/posts/delete", "/api/posts/schedule", "/api/posts/publish",
                   "/api/posts/metrics", "/api/posts/metrics/compare", "/api/posts/from-media", "/api/posts/share-card",
                   "/api/posts/import/preview", "/api/posts/import", "/api/posts/caption", "/api/catalog/from-vulcan", "/api/analytics/query",

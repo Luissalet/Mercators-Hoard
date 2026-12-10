@@ -1,5 +1,9 @@
 # Mercator en Faustus
 
+## Campañas y revisiones creativas
+
+`campaign_draft_from_asset` recibe un encargo familiar v1 con `asset`, `creative`, `channel` y `caption` dentro de `payload`. Guarda el borrador y la referencia de la pieza en una transacción. `family_delivery_get` recupera el resultado por el mismo `request_id`. La interfaz y `post_campaign_get` muestran el origen y las revisiones creativas.
+
 Mercator sirve sus herramientas nativas en `GET /api/agent/tools` y admite llamadas mediante la API de agente o el puente MCP `python mcp_server.py`. El manifiesto `faustus-plugin.json` describe el contrato con la familia.
 
 ## Analítica web

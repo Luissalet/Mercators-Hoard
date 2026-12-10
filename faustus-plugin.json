@@ -87,6 +87,9 @@
   },
   "x-family": {
     "isolated_instance": {"data_env": "MERCATOR_DATA_DIR", "port_env": "MERCATOR_PORT"},
+    "handoffs": [
+      {"v": 1, "tool": "campaign_draft_from_asset", "accepts": ["asset", "creative"], "result_kind": "post"}
+    ],
     "open": [
       {"uri": "hoard://mercator/post/{id}", "path": "/publicacion#post-{id}"},
       {"uri": "hoard://mercator/sale-batch/{id}", "path": "/?batch={id}#ventas"},
