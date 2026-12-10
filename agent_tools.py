@@ -186,9 +186,19 @@ def post_campaign_send(args: dict) -> dict:
     previous = prepared["previous"]
     if previous and previous["status"] != "pending":
         return previous
-    result = campaign.receive_dataset(mercator_family.call, prepared)
-    if result["status"] == "done" and not (result.get("result") or {}).get("uri"):
-        return campaign.failure(result["request_id"], "analysis_unavailable", True)
+    return _save_campaign_receipt(prepared, campaign.receive_dataset(mercator_family.call, prepared))
+
+
+def post_campaign_check_delivery(args: dict) -> dict:
+    prepared = _store(lambda c: campaign.saved_dataset(c, args["post_id"], args["request_id"]), write=False)
+    if prepared is None:
+        return {"status": "missing", "request_id": args["request_id"]}
+    if prepared["previous"]["status"] == "done":
+        return prepared["previous"]
+    return _save_campaign_receipt(prepared, campaign.check_dataset(mercator_family.call, prepared))
+
+
+def _save_campaign_receipt(prepared: dict, result: dict) -> dict:
     receipt = _store(lambda c: campaign.save_dataset_receipt(c, prepared, result))
     if receipt["status"] == "done":
         mercator_family.link_ref(prepared["envelope"]["origin"]["uri"], receipt["result"]["uri"], "related")
@@ -608,6 +618,10 @@ TOOLS.extend([
                              "readings": _schema({"first_id": INTEGER, "last_id": INTEGER}, ["first_id", "last_id"])},
                             ["post_id"]),
      "annotations": _ann(False, True), "run": post_campaign_send},
+    {"name": "post_campaign_check_delivery", "description": "Check a saved analysis delivery and recover its confirmed result.\n"
+     "Comprueba el recibo de una entrega y, si falta en destino, remite la tabla original.",
+     "inputSchema": _schema({"post_id": INTEGER, "request_id": STRING}, ["post_id", "request_id"]),
+     "annotations": _ann(False, True), "run": post_campaign_check_delivery},
     {"name": "post_campaign_projects", "description": "List project references available for campaign exports. Read-only.\n"
      "Devuelve los proyectos disponibles para enviar las métricas.",
      "inputSchema": _schema({}), "annotations": _ann(True),

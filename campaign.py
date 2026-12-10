@@ -211,6 +211,15 @@ def datasets_for(conn, post_id):
     return [json.loads(row["response"]) for row in rows]
 
 
+def saved_dataset(conn, post_id, request_id):
+    row = conn.execute("""SELECT fingerprint, context, response FROM campaign_deliveries
+        WHERE post_id=? AND request_id=? AND operation=?""", (post_id, request_id, DATASET_OPERATION)).fetchone()
+    if row is None:
+        return None
+    return {"id": post_id, "digest": row["fingerprint"], "envelope": json.loads(row["context"]),
+            "previous": json.loads(row["response"])}
+
+
 def project_choices(call):
     reply = call("atlas", "atlas_projects", {}, timeout=8)
     if not reply.get("ok"):
@@ -293,26 +302,47 @@ def upload_table(call, prepared):
     return None
 
 
-def receive_dataset(call, prepared):
-    envelope = prepared["envelope"]
-    request_id = envelope["request_id"]
-    previous = prepared["previous"]
-    if previous and previous["status"] == "pending":
-        answer = call("nightingale", "family_delivery_get", {"request_id": request_id}, timeout=12)
-        result = answer.get("result") or {}
-        if result.get("status") in {"done", "pending", "failed"}:
-            return {**result, "request_id": request_id, "table": previous["table"],
-                    "coverage": previous.get("coverage", prepared["coverage"])}
-    table = upload_table(call, prepared)
-    if table is None:
-        return failure(request_id, "file_unavailable", True)
+def dataset_reply(reply):
+    if not reply.get("ok"):
+        return {}
+    result = reply.get("result") or {}
+    if result.get("status") == "done" and not (result.get("result") or {}).get("uri"):
+        return {}
+    return result
+
+
+def deliver_dataset(call, envelope, table):
     reply = call("nightingale", DATASET_OPERATION,
                  {**envelope, "payload": {"table": table, "columns": DATASET_COLUMNS, "row_key": "reading_id"}},
                  timeout=25)
-    result = reply.get("result") or {}
-    if not reply.get("ok") or result.get("status") not in {"done", "pending", "failed"}:
-        result = failure(request_id, "analysis_unavailable", True)
-    return {**result, "request_id": request_id, "table": table, "coverage": prepared["coverage"]}
+    result = dataset_reply(reply)
+    if result.get("status") in {"done", "pending", "failed"}:
+        return result
+    return {"status": "pending", "code": "analysis_unavailable"}
+
+
+def check_dataset(call, prepared):
+    previous = prepared["previous"]
+    request_id = previous["request_id"]
+    answer = call("nightingale", "family_delivery_get", {"request_id": request_id}, timeout=12)
+    result = dataset_reply(answer)
+    if result.get("status") == "missing":
+        result = deliver_dataset(call, prepared["envelope"], previous["table"])
+    if result.get("status") not in {"done", "pending", "failed"}:
+        return failure(request_id, "analysis_unavailable", True)
+    return {**result, **{key: previous[key] for key in ("table", "coverage") if key in previous},
+            "request_id": request_id}
+
+
+def receive_dataset(call, prepared):
+    if prepared["previous"]:
+        return check_dataset(call, prepared)
+    envelope = prepared["envelope"]
+    table = upload_table(call, prepared)
+    if table is None:
+        return failure(envelope["request_id"], "file_unavailable", True)
+    return {**deliver_dataset(call, envelope, table), "request_id": envelope["request_id"],
+            "table": table, "coverage": prepared["coverage"]}
 
 
 def save_dataset_receipt(conn, prepared, response):

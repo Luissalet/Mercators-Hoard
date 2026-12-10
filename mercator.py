@@ -825,7 +825,8 @@ class Handler(BaseHTTPRequestHandler):
         campaign_routes = {"/api/posts/campaign/draft": "campaign_draft_from_asset",
                            "/api/posts/campaign/revision": "post_campaign_revision_save",
                            "/api/posts/campaign/finding": "attach_finding",
-                           "/api/posts/campaign/send": "post_campaign_send"}
+                           "/api/posts/campaign/send": "post_campaign_send",
+                           "/api/posts/campaign/check-delivery": "post_campaign_check_delivery"}
         if path in campaign_routes:
             return self._post_website(campaign_routes[path])
         routes = {"/api/refresh", "/api/sales/import", "/api/posts", "/api/posts/delete", "/api/posts/schedule", "/api/posts/publish",

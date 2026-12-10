@@ -13,6 +13,7 @@
   const datasetRange = document.querySelector("#campaign-dataset-range");
   const datasetAll = document.querySelector("#campaign-dataset-all");
   const datasetStatus = document.querySelector("#campaign-dataset-status");
+  const datasetHistory = document.querySelector("#campaign-dataset-history");
   const datasetLinks = document.querySelector("#campaign-dataset-links");
   const projectStatus = document.querySelector("#campaign-project-status");
   const english = family.language === "en";
@@ -95,19 +96,67 @@
 
   function renderDatasets() {
     datasetLinks.replaceChildren();
+    datasetHistory.hidden = !datasetReceipts.length;
     for (const receipt of datasetReceipts) {
-      const row = node("p");
-      if (receipt.status === "done") row.append(link(receipt.result, local("Abrir conjunto de datos", "Open dataset")));
-      else row.append(local("Conjunto pendiente de confirmar.", "Dataset awaiting confirmation."));
-      if (receipt.coverage) {
-        const {from, to, row_count: count} = receipt.coverage;
-        const label = count === 1 ? local("1 lectura", "1 reading") : local(count + " lecturas", count + " readings");
-        row.append(" · " + label + " · " + formatRange(from, to));
-      }
-      if (receipt.table) row.append(" · ", link(receipt.table.file, local("Abrir tabla de lecturas", "Open readings table")));
+      const row = node("article");
+      row.className = "campaign-finding";
+      renderDataset(row, receipt);
       datasetLinks.append(row);
     }
-    family.enhance(datasetLinks, {describe: false});
+  }
+
+  function renderDataset(row, receipt) {
+    const summary = node("p"), links = node("div"), message = node("p");
+    links.className = "campaign-finding-links";
+    message.setAttribute("role", "status");
+    if (receipt.status === "done") {
+      links.append(link(receipt.result, local("Abrir conjunto de datos", "Open dataset")));
+    } else {
+      summary.append(local("Entrega pendiente. ", "Delivery pending. "));
+      const check = node("button", local("Comprobar entrega", "Check delivery"));
+      check.type = "button";
+      check.className = "ghost";
+      check.onclick = () => void checkDelivery(row, receipt, check, message);
+      links.append(check);
+    }
+    if (receipt.coverage) {
+      const {from, to, row_count: count} = receipt.coverage;
+      const label = count === 1 ? local("1 lectura", "1 reading") : local(count + " lecturas", count + " readings");
+      summary.append(label + " · " + formatRange(from, to));
+    }
+    if (receipt.table) links.append(link(receipt.table.file, local("Abrir tabla de lecturas", "Open readings table")));
+    row.replaceChildren(summary, links, message);
+    family.enhance(row, {describe: false});
+  }
+
+  async function checkDelivery(row, receipt, button, message) {
+    const ticket = generation;
+    button.disabled = true;
+    message.textContent = local("Comprobando entrega…", "Checking delivery…");
+    try {
+      const response = await fetch("/api/posts/campaign/check-delivery", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({post_id: current, request_id: receipt.request_id}),
+      });
+      if (!response.ok) throw new Error("Could not check delivery");
+      const saved = await response.json();
+      if (ticket !== generation) return;
+      if (saved.status === "done") {
+        datasetReceipts = datasetReceipts.map(item => item.request_id === saved.request_id ? saved : item);
+        const focus = document.activeElement === button;
+        if (row.isConnected) renderDataset(row, saved);
+        else renderDatasets();
+        if (focus) row.querySelector("a")?.focus({preventScroll: true});
+      } else {
+        message.textContent = saved.status === "pending"
+          ? local("El destino aún no ha confirmado la entrega.", "The destination has not confirmed the delivery yet.")
+          : local("No se ha podido comprobar. Reintenta.", "Could not check the delivery. Retry.");
+      }
+    } catch {
+      if (ticket === generation) message.textContent = local("No se ha podido comprobar. Reintenta.", "Could not check the delivery. Retry.");
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function formatRange(from, to) {
@@ -172,6 +221,7 @@
     projectStatus.replaceChildren();
     datasetStatus.replaceChildren();
     datasetLinks.replaceChildren();
+    datasetHistory.hidden = true;
     projectOptions = new Map();
     datasetReceipts = [];
     document.querySelector("#campaign-revision").open = false;
@@ -266,13 +316,13 @@
       }
       const messages = {
         done: local("Conjunto de datos creado.", "Dataset created."),
-        pending: local("El análisis está pendiente. Vuelve a enviar para comprobar su estado.", "Analysis is pending. Send again to check its status."),
+        pending: local("Entrega guardada. Puedes comprobarla en el historial.", "Delivery saved. You can check it in the history."),
         missing_project: local("Elige el proyecto de destino.", "Choose the destination project."),
         no_readings: local("Añade alguna lectura antes de enviarla.", "Add a reading before sending it."),
         missing_readings: local("Alguna lectura seleccionada ya no está disponible. Abre otra vez la comparación.", "A selected reading is no longer available. Open the comparison again."),
         analysis_unavailable: local("El destino de análisis no ha confirmado la recepción. Reintenta.", "The analysis app has not confirmed receipt. Retry."),
       };
-      datasetStatus.textContent = messages[receipt.code || receipt.status] ||
+      datasetStatus.textContent = messages[receipt.status] || messages[receipt.code] ||
         local("No se ha podido enviar. Reintenta.", "Could not send readings. Retry.");
       if (receipt.status === "failed" && receipt.table) {
         datasetStatus.append(" ", link(receipt.table.file, local("Abrir tabla guardada", "Open saved table")));

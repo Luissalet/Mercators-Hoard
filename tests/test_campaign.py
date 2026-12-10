@@ -143,3 +143,39 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual({row["creative_revision"] for row in uploaded}, {"r3"})
         self.assertEqual(sent["coverage"], {"from": "2030-01-02T11:00:00+00:00",
                                             "to": "2030-01-04T11:00:00+00:00", "row_count": 3, "selected": True})
+
+    def test_delivery_recovers_the_original_table_after_more_readings_are_added(self):
+        call = agent_tools.call_tool
+        post = call("campaign_draft_from_asset", self.request())["result"]
+        post_id = int(post["uri"].rsplit("/", 1)[-1])
+        call("post_metrics_add", {"post_id": post_id, "ts": "2030-02-01T11:00:00Z", "views": 4})
+        exchanges = []
+        original = None
+
+        def service(app, tool, payload, **_):
+            nonlocal original
+            exchanges.append(tool)
+            if app == "atlas":
+                content = base64.b64decode(payload["data"])
+                return {"ok": True, "result": {"file": {"uri": "hoard://atlas/file/original",
+                    "revision": "sha256:" + hashlib.sha256(content).hexdigest(), "size": len(content)}}}
+            if tool == "family_delivery_get":
+                return {"ok": True, "result": {"status": "missing", "request_id": payload["request_id"]}}
+            if original is None:
+                original = payload
+                return {"ok": False}
+            self.assertEqual(payload, original)
+            return {"ok": True, "result": {"status": "done",
+                    "result": {"uri": "hoard://nightingale/dataset/original", "revision": "r1"}}}
+
+        with patch.object(agent_tools.mercator_family, "call", side_effect=service):
+            pending = call("post_campaign_send", {"post_id": post_id})
+            call("post_metrics_add", {"post_id": post_id, "ts": "2030-02-03T11:00:00Z", "views": 8})
+            mercator.close_databases()
+            check = {"post_id": post_id, "request_id": pending["request_id"]}
+            done = call("post_campaign_check_delivery", check)
+            self.assertEqual(done, call("post_campaign_check_delivery", check))
+        self.assertEqual(exchanges, ["atlas_file_upload", "dataset_from_revision",
+                                     "family_delivery_get", "dataset_from_revision"])
+        self.assertEqual((pending["status"], done["status"], done["coverage"]["row_count"]), ("pending", "done", 1))
+        self.assertEqual(done["table"], pending["table"])

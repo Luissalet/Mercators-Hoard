@@ -151,3 +151,6 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .campaign-finding{border-top:1px solid var(--line);margin-top:.75rem;padding-block:.65rem}
 .campaign-finding h4{margin:0 0 .4rem}
 .campaign-finding-links{display:flex;flex-wrap:wrap;gap:.45rem .8rem}
+#campaign-dataset-history{margin-top:1rem}
+#campaign-dataset-history h4{margin:0}
+#campaign-dataset-history .campaign-finding-links{align-items:center}
