@@ -1,6 +1,9 @@
 """Creative revisions and durable family deliveries for publishing."""
 
+import base64
+import csv
 import hashlib
+import io
 import json
 from bisect import bisect_right
 
@@ -45,6 +48,18 @@ CONTEXT_SCHEMA = {
     "request_id": {"type": "string"}, "flow_id": {"type": "string"},
     "origin": REF_SCHEMA, "scope": {"type": "object"}, "project": REF_SCHEMA,
 }
+DATASET_OPERATION = "dataset_from_revision"
+DATASET_COLUMNS = [
+    {"name": "reading_id", "type": "integer"},
+    {"name": "observed_at", "type": "timestamp"},
+    {"name": "source", "type": "text"},
+    *({"name": name, "type": "integer", "unit": "count"} for name in publishing.METRIC_FIELDS),
+    {"name": "revenue", "type": "text"},
+    {"name": "currency", "type": "text"},
+    {"name": "creative_uri", "type": "text"},
+    {"name": "creative_revision", "type": "text"},
+    {"name": "creative_locator", "type": "text"},
+]
 
 
 def json_text(value):
@@ -124,7 +139,8 @@ def details(conn, post_id):
     source = conn.execute("""SELECT context FROM campaign_deliveries
         WHERE post_id=? AND operation='campaign_draft_from_asset' ORDER BY rowid LIMIT 1""", (post["id"],)).fetchone()
     return {"post": post_address(post), "source": json.loads(source["context"]) if source else None,
-            "revisions": revisions_for(conn, post), "findings": findings_for(conn, post["id"])}
+            "revisions": revisions_for(conn, post), "findings": findings_for(conn, post["id"]),
+            "datasets": datasets_for(conn, post["id"])}
 
 
 def findings_for(conn, post_id):
@@ -187,3 +203,111 @@ def compare(conn, args):
     revisions = revisions_for(conn, post)
     return {**result, "before_creative": revision_at(revisions, result["before_snapshot"]),
             "after_creative": revision_at(revisions, result["after_snapshot"])}
+
+
+def datasets_for(conn, post_id):
+    rows = conn.execute("""SELECT response FROM campaign_deliveries
+        WHERE post_id=? AND operation=? ORDER BY rowid DESC""", (post_id, DATASET_OPERATION))
+    return [json.loads(row["response"]) for row in rows]
+
+
+def project_choices(call):
+    reply = call("atlas", "atlas_projects", {}, timeout=8)
+    if not reply.get("ok"):
+        return {"ok": False, "projects": []}
+    projects = (reply.get("result") or {}).get("projects") or []
+    return {"ok": True, "projects": [
+        {"name": project["name"], "ref": {"uri": f"hoard://atlas/project/{project['id']}",
+                                         "revision": str(project["updated"])},
+         "scope": {"sphere": project["sphere"], "project": str(project["id"])}}
+        for project in projects
+    ]}
+
+
+def prepare_dataset(conn, args):
+    post = publishing.get_post(conn, args["post_id"])
+    context = details(conn, post["id"])["source"] or {}
+    project = args.get("project") or context.get("project") or {}
+    address = fam_open.parse(project.get("uri"))
+    if not address or (address["app"], address["kind"]) != ("atlas", "project"):
+        return failure(args.get("request_id"), "missing_project")
+    if not post["metrics"]:
+        return failure(args.get("request_id"), "no_readings")
+
+    revisions = revisions_for(conn, post)
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow([column["name"] for column in DATASET_COLUMNS])
+    for row in post["metrics"]:
+        creative = (revision_at(revisions, row) or {}).get("creative") or {}
+        writer.writerow([row["id"], row["ts"], row["source"], *(row[name] for name in publishing.METRIC_FIELDS),
+                         row["revenue"], row["currency"], creative.get("uri"),
+                         creative.get("revision"), creative.get("locator")])
+    content = output.getvalue().encode()
+    origin = post_address(post, locator="metrics")
+    scope = args.get("scope") or context.get("scope") or {"sphere": "work", "project": address["id"]}
+    flow_id = args.get("flow_id") or context.get("flow_id") or f"mercator-post-{post['id']}"
+    digest = fingerprint({"origin": origin, "scope": scope, "project": project, "flow_id": flow_id,
+                          "sha256": hashlib.sha256(content).hexdigest()})
+    request_id = args.get("request_id") or "mercator-dataset-" + digest
+    return {"id": post["id"], "project_id": address["id"], "content": content, "digest": digest,
+            "envelope": {"v": 1, "request_id": request_id, "flow_id": flow_id, "origin": origin,
+                         "scope": scope, "project": project},
+            "previous": replay(conn, DATASET_OPERATION, request_id, digest)}
+
+
+def upload_table(call, prepared):
+    content = prepared["content"]
+    sha256 = hashlib.sha256(content).hexdigest()
+    stable_id = hashlib.sha256(prepared["envelope"]["request_id"].encode()).hexdigest()
+    chunk_size = 192 * 1024
+    for offset in range(0, len(content), chunk_size):
+        response = call("atlas", "atlas_file_upload",
+                        {"project_id": prepared["project_id"], "upload_id": "mercator-" + stable_id,
+                         "name": f"campaign-{prepared['id']}-{sha256[:10]}.csv",
+                         "size": len(content), "offset": offset,
+                         "data": base64.b64encode(content[offset:offset + chunk_size]).decode("ascii")}, timeout=15)
+        if not response.get("ok"):
+            return None
+        file = (response.get("result") or {}).get("file")
+        if file:
+            if file.get("revision") != "sha256:" + sha256 or file.get("size") != len(content):
+                return None
+            return {"file": {"uri": file["uri"], "revision": file["revision"]}, "mime": "text/csv",
+                    "sha256": sha256, "size_bytes": len(content)}
+    return None
+
+
+def receive_dataset(call, prepared):
+    envelope = prepared["envelope"]
+    request_id = envelope["request_id"]
+    previous = prepared["previous"]
+    if previous and previous["status"] == "pending":
+        answer = call("nightingale", "family_delivery_get", {"request_id": request_id}, timeout=12)
+        result = answer.get("result") or {}
+        if result.get("status") in {"done", "pending", "failed"}:
+            return {**result, "request_id": request_id, "table": previous["table"]}
+    table = upload_table(call, prepared)
+    if table is None:
+        return failure(request_id, "file_unavailable", True)
+    reply = call("nightingale", DATASET_OPERATION,
+                 {**envelope, "payload": {"table": table, "columns": DATASET_COLUMNS, "row_key": "reading_id"}},
+                 timeout=25)
+    result = reply.get("result") or {}
+    if not reply.get("ok") or result.get("status") not in {"done", "pending", "failed"}:
+        result = failure(request_id, "analysis_unavailable", True)
+    return {**result, "request_id": request_id, "table": table}
+
+
+def save_dataset_receipt(conn, prepared, response):
+    if response["status"] not in {"done", "pending"}:
+        return response
+    envelope, digest = prepared["envelope"], prepared["digest"]
+    request_id = envelope["request_id"]
+    existing = replay(conn, DATASET_OPERATION, request_id, digest)
+    if existing is None:
+        return remember(conn, DATASET_OPERATION, prepared["id"], digest, envelope, response)
+    if existing["status"] == "pending" and response["status"] == "done":
+        conn.execute("UPDATE campaign_deliveries SET response=? WHERE request_id=?", (json_text(response), request_id))
+        return response
+    return existing

@@ -686,6 +686,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/posts/campaign":
                 with reading() as conn:
                     self._json(200, campaign.details(conn, query.get("id")))
+            elif path == "/api/posts/campaign/projects":
+                self._json(200, campaign.project_choices(mercator_family.call))
             elif path == "/api/family/delivery":
                 with reading() as conn:
                     self._json(200, campaign.receipt(conn, query.get("request_id")))
@@ -822,7 +824,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._post_website(website_routes[path])
         campaign_routes = {"/api/posts/campaign/draft": "campaign_draft_from_asset",
                            "/api/posts/campaign/revision": "post_campaign_revision_save",
-                           "/api/posts/campaign/finding": "attach_finding"}
+                           "/api/posts/campaign/finding": "attach_finding",
+                           "/api/posts/campaign/send": "post_campaign_send"}
         if path in campaign_routes:
             return self._post_website(campaign_routes[path])
         routes = {"/api/refresh", "/api/sales/import", "/api/posts", "/api/posts/delete", "/api/posts/schedule", "/api/posts/publish",

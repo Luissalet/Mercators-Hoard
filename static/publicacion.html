@@ -97,6 +97,16 @@
             <p id="campaign-revision-status" role="status"></p>
           </details>
           <section id="campaign-findings" aria-label="Hallazgos de campaña" hidden></section>
+          <details id="campaign-dataset">
+            <summary data-campaign-en="Send readings to analysis">Enviar lecturas a análisis</summary>
+            <form id="campaign-dataset-form" class="campaign-form">
+              <label><span data-campaign-en="Project">Proyecto</span><select name="project" required></select></label>
+              <button type="submit" class="ghost" data-campaign-en="Send readings">Enviar lecturas</button>
+            </form>
+            <p id="campaign-project-status" role="status"></p>
+            <p id="campaign-dataset-status" role="status"></p>
+            <div id="campaign-dataset-links"></div>
+          </details>
         </section>
         <p id="post-share-status" role="status" hidden></p>
         <p id="post-related-status" role="status" hidden></p>

@@ -179,6 +179,22 @@ def attach_finding(args: dict) -> dict:
     return result
 
 
+def post_campaign_send(args: dict) -> dict:
+    prepared = _store(lambda c: campaign.prepare_dataset(c, args), write=False)
+    if "status" in prepared:
+        return prepared
+    previous = prepared["previous"]
+    if previous and previous["status"] != "pending":
+        return previous
+    result = campaign.receive_dataset(mercator_family.call, prepared)
+    if result["status"] == "done" and not (result.get("result") or {}).get("uri"):
+        return campaign.failure(result["request_id"], "analysis_unavailable", True)
+    receipt = _store(lambda c: campaign.save_dataset_receipt(c, prepared, result))
+    if receipt["status"] == "done":
+        mercator_family.link_ref(prepared["envelope"]["origin"]["uri"], receipt["result"]["uri"], "related")
+    return receipt
+
+
 def sales_batch_get(args: dict) -> dict:
     import mercator
     return mercator.sales_batch(args.get("batch"))
@@ -585,6 +601,15 @@ TOOLS.extend([
           "rows": campaign.REF_SCHEMA, "period": _schema({"from": STRING, "until": STRING}, ["from", "until"])},
          ["target", "chart", "figure", "rows", "period"])}, [*campaign.CONTEXT_KEYS, "payload"]),
      "annotations": _ann(False, True), "run": attach_finding},
+    {"name": "post_campaign_send", "description": "Send saved campaign readings to analysis as a registered dataset.\n"
+     "Crea la tabla en el proyecto y conserva la dirección de análisis cuando el receptor la confirma.",
+     "inputSchema": _schema({"post_id": INTEGER, "project": campaign.REF_SCHEMA, "scope": {"type": "object"},
+                             "flow_id": STRING, "request_id": STRING}, ["post_id"]),
+     "annotations": _ann(False, True), "run": post_campaign_send},
+    {"name": "post_campaign_projects", "description": "List project references available for campaign exports. Read-only.\n"
+     "Devuelve los proyectos disponibles para enviar las métricas.",
+     "inputSchema": _schema({}), "annotations": _ann(True),
+     "run": lambda _: campaign.project_choices(mercator_family.call)},
 ])
 
 TOOLS_BY_NAME = {t["name"]: t for t in TOOLS}

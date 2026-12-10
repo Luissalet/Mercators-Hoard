@@ -8,10 +8,17 @@
   const revisionForm = document.querySelector("#campaign-revision-form");
   const revisionStatus = document.querySelector("#campaign-revision-status");
   const findings = document.querySelector("#campaign-findings");
+  const dataset = document.querySelector("#campaign-dataset");
+  const datasetForm = document.querySelector("#campaign-dataset-form");
+  const datasetStatus = document.querySelector("#campaign-dataset-status");
+  const datasetLinks = document.querySelector("#campaign-dataset-links");
+  const projectStatus = document.querySelector("#campaign-project-status");
   const english = family.language === "en";
   const local = (spanish, englishText) => english ? englishText : spanish;
   let generation = 0;
   let current = null;
+  let projectOptions = new Map();
+  let datasetReceipts = [];
   panel.lang = family.language;
   document.querySelector("#campaign-title").textContent = local("Origen y revisiones", "Source and revisions");
   if (english) {
@@ -51,6 +58,13 @@
     }
     family.enhance(output, {describe: false});
     renderFindings(data.findings);
+    datasetReceipts = data.datasets;
+    renderDatasets();
+    if (data.source?.project && !projectOptions.size) {
+      const {project, scope} = data.source;
+      projectOptions.set(project.uri, {ref: project, scope});
+      datasetForm.elements.project.append(new Option(project.uri.split("/").at(-1), project.uri));
+    }
   }
 
   function renderFindings(items) {
@@ -76,6 +90,42 @@
     family.enhance(findings, {describe: false});
   }
 
+  function renderDatasets() {
+    datasetLinks.replaceChildren();
+    for (const receipt of datasetReceipts) {
+      const row = node("p");
+      if (receipt.status === "done") row.append(link(receipt.result, local("Abrir conjunto de datos", "Open dataset")));
+      else row.append(local("Conjunto pendiente de confirmar.", "Dataset awaiting confirmation."));
+      if (receipt.table) row.append(" · ", link(receipt.table.file, local("Abrir tabla de lecturas", "Open readings table")));
+      datasetLinks.append(row);
+    }
+    family.enhance(datasetLinks, {describe: false});
+  }
+
+  async function loadProjects() {
+    const ticket = generation, select = datasetForm.elements.project;
+    projectStatus.textContent = local("Cargando proyectos…", "Loading projects…");
+    try {
+      const response = await fetch("/api/posts/campaign/projects");
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error("Projects unavailable");
+      if (ticket !== generation) return;
+      const wanted = select.value;
+      for (const project of data.projects) projectOptions.set(project.ref.uri, project);
+      select.replaceChildren(...[...projectOptions].map(([uri, project]) =>
+        new Option(project.name || uri.split("/").at(-1), uri)));
+      if (projectOptions.has(wanted)) select.value = wanted;
+      projectStatus.textContent = projectOptions.size ? "" : local("No hay proyectos disponibles.", "No projects are available.");
+    } catch {
+      if (ticket !== generation) return;
+      const retry = node("button", local("Reintentar", "Retry"));
+      retry.type = "button";
+      retry.className = "ghost";
+      retry.onclick = () => void loadProjects();
+      projectStatus.replaceChildren(local("No se han podido cargar los proyectos. ", "Could not load projects. "), retry);
+    }
+  }
+
   function clear() {
     generation += 1;
     current = null;
@@ -87,6 +137,14 @@
     revisionStatus.textContent = "";
     findings.replaceChildren();
     findings.hidden = true;
+    dataset.open = false;
+    datasetForm.elements.project.replaceChildren();
+    datasetForm.querySelector("button").disabled = false;
+    projectStatus.replaceChildren();
+    datasetStatus.replaceChildren();
+    datasetLinks.replaceChildren();
+    projectOptions = new Map();
+    datasetReceipts = [];
     document.querySelector("#campaign-revision").open = false;
   }
 
@@ -151,6 +209,45 @@
       revisionStatus.textContent = local("Revisión guardada.", "Revision saved.");
     } catch {
       if (ticket === generation) revisionStatus.textContent = local("No se ha podido guardar. Reintenta.", "Could not save it. Retry.");
+    } finally {
+      if (ticket === generation) button.disabled = false;
+    }
+  });
+
+  dataset.addEventListener("toggle", () => { if (dataset.open) void loadProjects(); });
+  datasetForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const ticket = generation, choice = projectOptions.get(datasetForm.elements.project.value);
+    const button = datasetForm.querySelector("button");
+    button.disabled = true;
+    datasetStatus.textContent = local("Enviando lecturas…", "Sending readings…");
+    try {
+      const response = await fetch("/api/posts/campaign/send", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({post_id: current, project: choice?.ref, scope: choice?.scope}),
+      });
+      if (!response.ok) throw new Error("Could not send readings");
+      const receipt = await response.json();
+      if (ticket !== generation) return;
+      if (receipt.status === "done" || receipt.status === "pending") {
+        datasetReceipts = [receipt, ...datasetReceipts.filter(row => row.request_id !== receipt.request_id)];
+        renderDatasets();
+      }
+      const messages = {
+        done: local("Conjunto de datos creado.", "Dataset created."),
+        pending: local("El análisis está pendiente. Vuelve a enviar para comprobar su estado.", "Analysis is pending. Send again to check its status."),
+        missing_project: local("Elige el proyecto de destino.", "Choose the destination project."),
+        no_readings: local("Añade alguna lectura antes de enviarla.", "Add a reading before sending it."),
+        analysis_unavailable: local("El destino de análisis no ha confirmado la recepción. Reintenta.", "The analysis app has not confirmed receipt. Retry."),
+      };
+      datasetStatus.textContent = messages[receipt.code || receipt.status] ||
+        local("No se ha podido enviar. Reintenta.", "Could not send readings. Retry.");
+      if (receipt.status === "failed" && receipt.table) {
+        datasetStatus.append(" ", link(receipt.table.file, local("Abrir tabla guardada", "Open saved table")));
+        family.enhance(datasetStatus, {describe: false});
+      }
+    } catch {
+      if (ticket === generation) datasetStatus.textContent = local("No se ha podido enviar. Reintenta.", "Could not send readings. Retry.");
     } finally {
       if (ticket === generation) button.disabled = false;
     }

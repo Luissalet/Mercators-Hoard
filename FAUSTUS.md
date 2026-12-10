@@ -8,6 +8,8 @@
 
 `attach_finding` recibe un encargo v1 con `target`, `chart`, `figure`, `rows` y `period`. Devuelve la publicación con un localizador `finding:{id}` que lleva al hallazgo. La ficha conserva la revisión y el localizador de las filas.
 
+`post_campaign_send` registra una tabla CSV en Atlas y llama a `dataset_from_revision` de Nightingale con la revisión de la tabla, su esquema y `reading_id` como clave. Usa el proyecto del borrador recibido o el indicado en la llamada. Cada fila conserva los valores guardados y la referencia creativa vigente. Si el destino devuelve un trabajo pendiente, se puede comprobar reenviando la misma entrega. La publicación y `post_campaign_get` conservan la referencia confirmada.
+
 Mercator sirve sus herramientas nativas en `GET /api/agent/tools` y admite llamadas mediante la API de agente o el puente MCP `python mcp_server.py`. El manifiesto `faustus-plugin.json` describe el contrato con la familia.
 
 ## Analítica web

@@ -1,3 +1,7 @@
+import base64
+import csv
+import hashlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -79,3 +83,36 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(result["result"]["locator"], "finding:" + result["details"]["id"])
         details = call("post_campaign_get", {"post_id": int(post["uri"].rsplit("/", 1)[-1])})
         self.assertEqual(details["findings"], [result["details"]])
+
+    def test_dataset_keeps_the_table_revision_and_recovers_the_confirmed_result(self):
+        call = agent_tools.call_tool
+        args = self.request()
+        post = call("campaign_draft_from_asset", args)["result"]
+        post_id = int(post["uri"].rsplit("/", 1)[-1])
+        call("post_metrics_add", {"post_id": post_id, "ts": "2030-01-03T11:00:00+00:00", "views": 9})
+        uri = "hoard://nightingale/dataset/example"
+        exchanges = []
+
+        def service(app, tool, payload, **_):
+            exchanges.append((app, tool, payload))
+            if tool == "atlas_file_upload":
+                content = base64.b64decode(payload["data"])
+                rows = list(csv.DictReader(io.StringIO(content.decode())))
+                self.assertEqual((rows[0]["views"], rows[0]["creative_revision"], rows[0]["creative_locator"]), ("9", "r3", "slide:4"))
+                return {"ok": True, "result": {"file": {"uri": "hoard://atlas/file/readings",
+                    "revision": "sha256:" + hashlib.sha256(content).hexdigest(), "size": len(content)}}}
+            if tool == "dataset_from_revision":
+                self.assertEqual(payload["payload"]["row_key"], "reading_id")
+                self.assertEqual(payload["origin"]["locator"], "metrics")
+                return {"ok": True, "result": {"status": "pending", "request_id": payload["request_id"], "job_id": "job-example"}}
+            return {"ok": True, "result": {"status": "done", "request_id": payload["request_id"],
+                                            "result": {"uri": uri, "revision": "r1"}, "outputs": [], "details": {}}}
+
+        with patch.object(agent_tools.mercator_family, "call", side_effect=service):
+            first = call("post_campaign_send", {"post_id": post_id})
+            mercator.close_databases()
+            sent = call("post_campaign_send", {"post_id": post_id})
+            self.assertEqual(sent, call("post_campaign_send", {"post_id": post_id}))
+        self.assertEqual([tool for _, tool, _ in exchanges], ["atlas_file_upload", "dataset_from_revision", "family_delivery_get"])
+        self.assertEqual(first["request_id"], sent["request_id"])
+        self.assertEqual(sent["result"]["uri"], uri)
