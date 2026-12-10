@@ -2,9 +2,13 @@
   const root = document.querySelector('#crm');
   if (!root) return;
   const $ = s => root.querySelector(s);
-  const labels = {lead:'Contacto inicial',qualified:'Cualificada',proposal:'Propuesta',negotiation:'Negociación',won:'Ganada',lost:'Perdida',archived:'Archivada'};
   const filters = $('#crm-filters'), editor = $('#crm-editor'), message = $('#crm-message');
   const family = window.mercatorFamilyView;
+  const english = family?.language === 'en';
+  const local = (spanish, englishText) => english ? englishText : spanish;
+  const labels = english
+    ? {lead:'Lead',qualified:'Qualified',proposal:'Proposal',negotiation:'Negotiation',won:'Won',lost:'Lost',archived:'Archived'}
+    : {lead:'Contacto inicial',qualified:'Cualificada',proposal:'Propuesta',negotiation:'Negociación',won:'Ganada',lost:'Perdida',archived:'Archivada'};
   let offset = 0, total = 0, busy = false, currentKind = '', current = null, activityAttempt = null;
   let loadVersion = 0;
   let fieldId = 0;
@@ -81,7 +85,6 @@
     $('#crm-prev').disabled=true;$('#crm-next').disabled=true;
   }
   function showFollowups(followups) {
-    const english = family?.language === 'en';
     const words = english
       ? {title: 'Follow-ups', overdue: 'Overdue', today: 'Today', upcoming: 'Next seven days', undated: 'No date',
         empty: 'No open follow-ups for these filters.', more: 'Showing the first 10. Filter to see the rest.'}
@@ -134,7 +137,7 @@
       id ? request('/api/crm/get?' + new URLSearchParams({kind, id})) : {},
       kind === 'deal' ? request('/api/crm/companies') : {companies: []},
     ]);
-    if (kind === 'deal' && !companies.length) throw new Error('Añade una empresa antes de crear una oportunidad.');
+    if (kind === 'deal' && !companies.length) throw new Error(local('Añade una empresa antes de crear una oportunidad.', 'Add a company before creating a deal.'));
     if(previous && !previous.form.isConnected) return;
     const pending = previous ? window.mercatorCopilot.changed(values(previous.form), previous.sent) : {};
     const active = document.activeElement;
@@ -149,33 +152,37 @@
       ? {index: oldActivity?.contains(active) ? 1 : 0, name: active.name,
           start: active.selectionStart, end: active.selectionEnd} : null;
     currentKind=kind;current=row;if(!previous)activityAttempt=null;editor.replaceChildren();editor.hidden=false;
-    const heading = node('h3', row.name || row.title || (kind === 'company' ? 'Añadir empresa' : 'Añadir oportunidad'));
+    editor.lang = english ? 'en' : 'es';
+    const heading = node('h3', row.name || row.title ||
+      (kind === 'company' ? local('Añadir empresa', 'Add company') : local('Añadir oportunidad', 'Add deal')));
     editor.append(heading);
     if (row.source_ref && family) {
-      const source = node('p', row.source_ref);
+      const source = node('p'), link = node('a', local('Abrir el origen', 'Open source'));
+      link.href = row.source_ref;
+      link.dataset.hoardUri = row.source_ref;
+      source.append(link);
       source.className = 'crm-help';
       editor.append(source);
       family.enhance(source, {describe: false});
     }
     const form=node('form'),grid=node('div');grid.className='crm-fields';form.append(grid);
-    if(kind==='company'){field(grid,'name','Empresa',row.name,'text',null,true);field(grid,'segment','Segmento',row.segment);}
-    else {field(grid,'company_id','Empresa',row.company_id||companies[0].id,'text',companies.map(c=>[c.id,c.name]),true);field(grid,'title','Oportunidad',row.title,'text',null,true);}
-    field(grid,'project','Proyecto',row.project||filters.elements.project.value);field(grid,'owner','Responsable',row.owner);
+    if(kind==='company'){field(grid,'name',local('Empresa','Company'),row.name,'text',null,true);field(grid,'segment',local('Segmento','Segment'),row.segment);}
+    else {field(grid,'company_id',local('Empresa','Company'),row.company_id||companies[0].id,'text',companies.map(c=>[c.id,c.name]),true);field(grid,'title',local('Oportunidad','Deal'),row.title,'text',null,true);}
+    field(grid,'project',local('Proyecto','Project'),row.project||filters.elements.project.value);field(grid,'owner',local('Responsable','Owner'),row.owner);
     if(kind==='deal'){
-      field(grid,'stage','Etapa',row.stage||'lead','text',Object.entries(labels));
-      const money=field(grid,'amount','Importe estimado',row.amount||'0.00');money.inputMode='decimal';money.pattern='[0-9]{1,12}(\\.[0-9]{1,2})?';money.required=true;
-      const currency=field(grid,'currency','Moneda',row.currency||'EUR');currency.pattern='[A-Z]{3}';currency.maxLength=3;currency.required=true;
-      field(grid,'probability','Probabilidad estimada por ti (%)',row.probability??0,'number',null,true);
-      field(grid,'next_action','Próxima acción',row.next_action);field(grid,'due_on','Fecha de seguimiento',row.due_on,'date');
-      field(grid,'document_refs','Documentos (una referencia Atlas, Kafka o Plato por línea)',(row.document_refs||[]).join('\n'),'textarea');
+      field(grid,'stage',local('Etapa','Stage'),row.stage||'lead','text',Object.entries(labels));
+      const money=field(grid,'amount',local('Importe estimado','Estimated value'),row.amount||'0.00');money.inputMode='decimal';money.pattern='[0-9]{1,12}(\\.[0-9]{1,2})?';money.required=true;
+      const currency=field(grid,'currency',local('Moneda','Currency'),row.currency||'EUR');currency.pattern='[A-Z]{3}';currency.maxLength=3;currency.required=true;
+      field(grid,'probability',local('Probabilidad estimada por ti (%)','Your probability estimate (%)'),row.probability??0,'number',null,true);
+      field(grid,'next_action',local('Próxima acción','Next action'),row.next_action);field(grid,'due_on',local('Fecha de seguimiento','Follow-up date'),row.due_on,'date');
+      field(grid,'document_refs',local('Documentos (una referencia Atlas, Kafka o Plato por línea)','Documents (one Atlas, Kafka or Plato address per line)'),(row.document_refs||[]).join('\n'),'textarea');
     }
-    field(grid,'people_ref','Contacto en People (hoard://people/…)',row.people_ref);
-    field(grid,'source_ref','Fuente (referencia Hoard)',row.source_ref);field(grid,'notes','Notas',row.notes,'textarea');
-    const actions=node('div');actions.className='crm-actions';const save=node('button','Guardar'),cancel=node('button','Cerrar editor');save.type='submit';save.className='primary';cancel.type='button';cancel.onclick=()=>{editor.hidden=true;editor.replaceChildren();};actions.append(save,cancel);
-    if(kind==='company'&&id){const related=node('button','Ver sus oportunidades');related.type='button';related.onclick=()=>companyScope({id:row.id,name:row.name});actions.append(related);}
+    field(grid,'people_ref',local('Contacto en People (hoard://people/…)','Contact in People (hoard://people/…)'),row.people_ref);
+    field(grid,'source_ref',local('Fuente (referencia Hoard)','Source (family address)'),row.source_ref);field(grid,'notes',local('Notas','Notes'),row.notes,'textarea');
+    const actions=node('div');actions.className='crm-actions';const save=node('button',local('Guardar','Save')),cancel=node('button',local('Cerrar editor','Close editor'));save.type='submit';save.className='primary';cancel.type='button';cancel.onclick=()=>{editor.hidden=true;editor.replaceChildren();};actions.append(save,cancel);
+    if(kind==='company'&&id){const related=node('button',local('Ver sus oportunidades','View company deals'));related.type='button';related.onclick=()=>companyScope({id:row.id,name:row.name});actions.append(related);}
     if (id && row.ref && family) actions.append(family.copyButton(row.ref));
     if (kind === 'deal' && id && row.next_action && family) {
-      const english = family.language === 'en';
       const button = node('button', english ? 'Record saved action as a commitment' : 'Anotar la acción guardada como compromiso');
       const status = node('p');
       status.lang = button.lang = family.language;
@@ -215,13 +222,15 @@
       await load();await edit(savedKind,result[savedKind].id,{form,sent:payload});
     });};editor.append(form);
     if(kind==='deal'&&id){
-      editor.append(node('h3','Interacciones e historial'));
-      const noteForm=node('form'),note=field(noteForm,'note','Anotar una interacción real','', 'textarea',null,true);field(noteForm,'source_ref','Fuente de la interacción (referencia Hoard)','');
-      const observed=field(noteForm,'observed_at','Fecha real de la interacción (ISO con zona, opcional)','');
+      editor.append(node('h3',local('Interacciones e historial','Interactions and history')));
+      const noteForm=node('form'),note=field(noteForm,'note',local('Anotar una interacción real','Record an interaction'),'', 'textarea',null,true);
+      field(noteForm,'source_ref',local('Fuente de la interacción (referencia Hoard)','Interaction source (family address)'),'');
+      const observed=field(noteForm,'observed_at',local('Fecha real de la interacción (ISO con zona, opcional)','When it happened (ISO with timezone, optional)'),'');
       observed.placeholder='2026-10-01T09:30:00-03:00';
-      const dateHelp=node('p','Déjala vacía para usar la hora del servidor al guardar. Si indicas una fecha, incluye la hora y la zona: Z o un desfase como +02:00. No se deduce una zona ni se programa un aviso.');
+      const dateHelp=node('p',local('Si dejas el campo vacío, se usa la hora de guardado. Para indicar otra fecha, incluye la hora y la zona.',
+        'Leave blank to use the time saved. To enter a different date, include the time and timezone.'));
       dateHelp.className='crm-help';dateHelp.id=observed.id+'-help';observed.setAttribute('aria-describedby',dateHelp.id);noteForm.append(dateHelp);
-      const add=node('button','Guardar interacción');add.type='submit';noteForm.append(add);
+      const add=node('button',local('Guardar interacción','Save interaction'));add.type='submit';noteForm.append(add);
       if(activityFields) for(const [key,value] of Object.entries(activityFields)) {
         const input=noteForm.elements.namedItem(key);if(input) input.value=value;
       }
@@ -235,16 +244,17 @@
         await edit('deal',id,{form,sent:baseline,activitySent:sent});
         activityAttempt=null;
       });};editor.append(noteForm);
-      const orderHelp=node('p','Ordenado por fecha de registro, más recientes primero. Se muestran hasta 200 actividades; la exportación JSON incluye el historial completo.');orderHelp.className='crm-help';editor.append(orderHelp);
+      const orderHelp=node('p',local('Hasta 200 actividades, ordenadas por fecha de registro. La exportación JSON incluye el historial completo.',
+        'Up to 200 activities, ordered by when they were recorded. JSON export includes the full history.'));orderHelp.className='crm-help';editor.append(orderHelp);
       const history=node('ul');history.className='crm-history';
       for(const activity of row.activities||[]){
         const li=node('li'),dates=node('dl');dates.className='crm-activity-dates';
-        for(const [label,value] of [['Ocurrió',activity.observed_at],['Registrado',activity.recorded_at]]){
-          const group=node('div'),definition=node('dd'),time=node('time',new Date(value).toLocaleString('es-ES',{timeZoneName:'short'}));
+        for(const [label,value] of [[local('Ocurrió','Occurred'),activity.observed_at],[local('Registrado','Recorded'),activity.recorded_at]]){
+          const group=node('div'),definition=node('dd'),time=node('time',new Date(value).toLocaleString(local('es-ES','en-GB'),{timeZoneName:'short'}));
           time.dateTime=value;definition.append(time,node('code',value));group.append(node('dt',label),definition);dates.append(group);
         }
         li.append(dates);
-        if(activity.kind==='change'){const details=node('details');details.append(node('summary','Cambio registrado'),node('pre',JSON.stringify(JSON.parse(activity.note),null,2)));li.append(details);}else li.append(node('p',activity.note),node('small',activity.source_ref));history.append(li);
+        if(activity.kind==='change'){const details=node('details');details.append(node('summary',local('Cambio registrado','Recorded change')),node('pre',JSON.stringify(JSON.parse(activity.note),null,2)));li.append(details);}else li.append(node('p',activity.note),node('small',activity.source_ref));history.append(li);
       }editor.append(history);
       // «Family links»: the source references of the activity open in the app that owns them.
       family?.enhance(history, {describe: false});
