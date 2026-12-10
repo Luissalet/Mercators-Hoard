@@ -277,8 +277,8 @@ class RouteTests(Base):
     def test_another_host_or_site_is_refused(self):
         for path in ("/api/family/related?uri=hoard://mercator/post/1", "/api/family/open?uri=hoard://lumiere/render/r1"):
             self.assertEqual(self.http("GET", path, headers={"Host": "evil.example"})[0], 403)
-        self.assertEqual(self.http("POST", "/api/family/open", {"uri": "hoard://lumiere/render/r1"},
-                                   headers={"Sec-Fetch-Site": "cross-site"})[0], 403)
+        # This response is decided from the headers, before reading a body.
+        self.assertEqual(self.http("POST", "/api/family/open", headers={"Sec-Fetch-Site": "cross-site"})[0], 403)
         self.assertEqual(self.calls, [])
 
 
