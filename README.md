@@ -76,6 +76,8 @@ Production handoffs cover local website publishing, form verification, hosting Z
 
 The plugin manifest is `faustus-plugin.json` (family contract, `x-family`). `GET /api/health` identifies the service and `GET /api/agent/tools` lists native tools. `POST /api/agent/call` accepts `{name, arguments}` and requires the app's bearer token, created at startup in `data/mcp-token` by default.
 
+The manifest's `x-knowledge` block tells the family's central memory what this app knows: the kinds it writes (`post`); the events it emits (`mercator.post.published`, `mercator.post.scheduled`, `mercator.post.drafted`, `mercator.sales.imported`); and the tables its catalog may read (`catalog_items`, `metrics`, `post_metrics`, `posts` without their hidden columns). See the Hub's docs/KNOWLEDGE.md.
+
 The stdio bridge `python mcp_server.py` needs `pip install -r requirements.txt`. It forwards Mercator tool calls to the local HTTP server and starts `python -m mercator` if the server is down, unless `MERCATOR_BRIDGE_AUTOSTART=0`. `MERCATOR_URL` overrides the bridge address derived from `MERCATOR_PORT`. The bridge uses `MERCATOR_TOKEN` if supplied, then the file selected by `MERCATOR_TOKEN_FILE` or the token file in `MERCATOR_DATA_DIR`.
 
 Tools by group:

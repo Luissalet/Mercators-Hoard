@@ -76,6 +76,8 @@ Los relevos de producción abarcan la publicación web local, la comprobación d
 
 El manifiesto del plugin es `faustus-plugin.json` (contrato de la familia, `x-family`). `GET /api/health` identifica el servicio y `GET /api/agent/tools` lista las herramientas nativas. `POST /api/agent/call` acepta `{name, arguments}` y requiere el token bearer de la app, que se crea al arrancar en `data/mcp-token` por defecto.
 
+El bloque `x-knowledge` del manifiesto dice a la memoria central de la familia qué sabe esta app: los tipos que escribe (`post`); los eventos que emite (`mercator.post.published`, `mercator.post.scheduled`, `mercator.post.drafted`, `mercator.sales.imported`); y las tablas que su catálogo puede leer (`catalog_items`, `metrics`, `post_metrics`, `posts` sin sus columnas ocultas). Ver docs/KNOWLEDGE.md del Hub.
+
 El puente stdio `python mcp_server.py` requiere `pip install -r requirements.txt`. Reenvía las llamadas a las herramientas de Mercator al servidor HTTP local y arranca `python -m mercator` si el servidor está caído, salvo que se configure `MERCATOR_BRIDGE_AUTOSTART=0`. `MERCATOR_URL` sustituye la dirección que el puente obtiene de `MERCATOR_PORT`. El puente usa `MERCATOR_TOKEN` si se indica y, en su defecto, el fichero elegido con `MERCATOR_TOKEN_FILE` o el token de `MERCATOR_DATA_DIR`.
 
 Herramientas por grupos:
