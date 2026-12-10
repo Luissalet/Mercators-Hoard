@@ -261,6 +261,7 @@ def export(conn, args):
 def agenda_items(conn, date_from, date_to, base_url):
     _, deals = records(conn, {})
     return [{'id': 'mercator:followup:' + d['id'], 'title': d['next_action'] or d['title'], 'start': d['due_on'],
-             'url': base_url + '/#crm', 'detail': d['company_name'] + ' · ' + d['project'], 'kind': 'followup', 'sphere': 'work'}
+             'url': f"{base_url}/?crm=deal-{d['id']}#crm", 'detail': d['company_name'] + ' · ' + d['project'],
+             'kind': 'followup', 'sphere': 'work'}
             for d in deals if d['stage'] not in ('won', 'lost', 'archived') and d['due_on'] and
             (not date_from or date.fromisoformat(d['due_on']) >= date_from) and (not date_to or date.fromisoformat(d['due_on']) <= date_to)]

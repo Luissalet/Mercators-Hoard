@@ -71,7 +71,11 @@ const dictionary = {
 
 const $ = id => document.getElementById(id);
 const language = $("language");
-language.value = localStorage.getItem("mercator-websites-language") === "en" || new URLSearchParams(location.search).get("lang") === "en" ? "en" : "es";
+const params = new URLSearchParams(location.search);
+const requestedLanguage = params.get("lang") || localStorage.getItem("mercator-websites-language");
+language.value = requestedLanguage === "en" ? "en" : "es";
+const family = window.mercatorFamilyView;
+let linkedSite = params.get("site");
 const words = key => dictionary[language.value][key] ?? key;
 const list = $("sites");
 const actionMessage = $("action-message");
@@ -113,7 +117,8 @@ function renderList() {
   $("list-message").textContent = snapshot.sites.length ? "" : words("empty");
   list.replaceChildren(...snapshot.sites.map(site => {
     const row = element("li", "", "site-row");
-    const name = element("span", site.title, "site-name");
+    const name = element("h3", site.title, "site-name");
+    row.dataset.site = site.slug;
     const state = element("span", words(site.state), "site-state");
     state.dataset.state = site.state;
     const heading = element("div", "", "site-heading");
@@ -129,7 +134,8 @@ function renderList() {
       address.textContent = site.url;
     }
     const controls = element("div", "", "site-actions");
-    controls.append(action("inbox", () => openInbox(site)));
+    const copy = family.copyButton("hoard://mercator/website/" + site.slug, language.value);
+    controls.append(action("inbox", () => openInbox(site)), copy);
     if (site.active) controls.append(action("stop", () => change("/unpublish", {slug: site.slug}, "unpublishedNotice")));
     if (site.undo_token) {
       controls.append(action("undo", () => change("/undo", {slug: site.slug, undo_token: site.undo_token}, "restoredNotice")));
@@ -148,6 +154,26 @@ async function refresh() {
     snapshot = current;
     renderList();
     $("list-message").classList.remove("website-error");
+    if (linkedSite !== null) {
+      const site = current.sites.find(candidate => candidate.slug === linkedSite);
+      if (site) {
+        const row = list.querySelector('[data-site="' + CSS.escape(site.slug) + '"]');
+        family.arrive(row.querySelector(".site-name"), site.title, language.value);
+      } else {
+        const listMessage = $("list-message"), back = element("button", family.words("list", language.value));
+        listMessage.textContent = family.words("missing", language.value) + " ";
+        back.type = "button";
+        back.onclick = () => {
+          params.delete("site");
+          history.replaceState(null, "", location.pathname + (params.size ? "?" + params : ""));
+          renderList();
+          $("reload").focus();
+        };
+        listMessage.append(back);
+        back.focus();
+      }
+      linkedSite = null;
+    }
   } catch (error) {
     if (request !== listRequest) return;
     $("list-message").textContent = words(error.message === "invalid_registry" ? "invalid_registry" : "readFailed");

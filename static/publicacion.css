@@ -118,3 +118,17 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 @media(max-width:600px){.comparison-readings{grid-template-columns:1fr}.compare-form button{flex:1}.compare-form label{flex-basis:100%}}
 .post-related{border-top:1px solid var(--line);padding:1.2rem 1.3rem}
 .post-related[hidden]{display:none}
+
+.post-detail {
+  margin-block: 1rem 2rem;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  border: 1px solid var(--hoard-border);
+  border-radius: var(--hoard-radius);
+  overflow-wrap: anywhere;
+}
+.post-detail-head, .post-detail-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; }
+.post-detail-head { justify-content: space-between; }
+.post-detail-head h2 { margin: 0; min-width: 0; }
+.post-detail-field p { white-space: pre-wrap; max-inline-size: 70ch; }
+.post-detail .post-related:not([hidden]) { display: block; min-inline-size: min(320px, 100%); margin-block: 1.25rem 72px; }
+.post-card-title { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }

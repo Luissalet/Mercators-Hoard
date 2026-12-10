@@ -89,6 +89,8 @@
     "isolated_instance": {"data_env": "MERCATOR_DATA_DIR", "port_env": "MERCATOR_PORT"},
     "open": [
       {"uri": "hoard://mercator/post/{id}", "path": "/publicacion#post-{id}"},
+      {"uri": "hoard://mercator/sale-batch/{id}", "path": "/?batch={id}#ventas"},
+      {"uri": "hoard://mercator/website/{slug}", "path": "/websites?site={slug}"},
       {"uri": "hoard://mercator/crm/company/{id}", "path": "/?crm=company-{id}#crm"},
       {"uri": "hoard://mercator/crm/deal/{id}", "path": "/?crm=deal-{id}#crm"}
     ],
@@ -146,6 +148,7 @@
     "events": [
       "mercator.post.published",
       "mercator.post.scheduled",
+      "mercator.post.drafted",
       "mercator.sales.imported"
     ]
   }

@@ -37,7 +37,7 @@
 .sites, .submissions { padding: 0; list-style: none; }
 .site-row, .submission-row { border-top: 1px solid var(--web-border); padding: .95rem 0; }
 .sites li:last-child, .submissions li:last-child { border-bottom: 1px solid var(--web-border); }
-.site-name { font-weight: 700; font-size: 1.05rem; }
+.site-name { margin: 0; font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
 .site-row p { margin: .25rem 0; overflow-wrap: anywhere; }
 .site-state { color: var(--web-muted); font-size: .88rem; }
 .site-state[data-state="live"] { color: var(--hoard-accent); }

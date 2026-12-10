@@ -27,6 +27,8 @@ SECRETS = ("zenobia", "quarteroni", "caption-only", "notes-only", "hashtagonly",
 # (uri, locator, path expected under the app's address)
 CASES = [
     ("hoard://mercator/post/41", None, "/publicacion#post-41"),
+    ("hoard://mercator/sale-batch/imp-20261209091801123456-abcdef", None, "/?batch=imp-20261209091801123456-abcdef#ventas"),
+    ("hoard://mercator/website/example-site", None, "/websites?site=example-site"),
     ("hoard://mercator/crm/company/" + CRM_ID, None, "/?crm=company-" + CRM_ID + "#crm"),
     ("hoard://mercator/crm/deal/" + CRM_ID, None, "/?crm=deal-" + CRM_ID + "#crm"),
 ]
@@ -76,7 +78,7 @@ class OpenByUriTests(unittest.TestCase):
     def test_patterns_are_valid_for_the_hub(self):
         declared = manifest()["x-family"]["open"]
         answer = hub_resolve(self.temp.name, [])
-        self.assertEqual((answer["errors"], answer["patterns"], len(declared)), ([], 3, 3))
+        self.assertEqual((answer["errors"], answer["patterns"], len(declared)), ([], len(CASES), len(CASES)))
 
     def test_each_uri_opens_the_exact_page(self):
         answer = hub_resolve(self.temp.name, [[u, loc] for u, loc, _ in CASES] + [[u, None] for u in NOT_LINKED])
@@ -90,10 +92,10 @@ class OpenByUriTests(unittest.TestCase):
 
     def test_the_pages_read_those_addresses(self):
         publication = (ROOT / "static" / "publicacion.js").read_text(encoding="utf-8")
-        self.assertIn(r"location.hash.match(/^#post-(\d+)$/)", publication)
+        self.assertIn(r"location.hash.match(/^#post-(\d{1,12})$/)", publication)
         crm = (ROOT / "static" / "crm.js").read_text(encoding="utf-8")
         self.assertIn(r".get('crm')?.match(/^(company|deal)-([a-f0-9]{32})$/)", crm)
-        self.assertIn("edit(linked[1], linked[2])", crm)
+        self.assertIn("edit(linked[1], linked[2], null, true)", crm)
         self.assertIn('<section id="crm"', (ROOT / "static" / "index.html").read_text(encoding="utf-8"))
 
 
@@ -135,7 +137,7 @@ class Base(unittest.TestCase):
         self.addCleanup(fam_open.forget)
 
     def new_post(self, **fields) -> dict:
-        base = {"platform": "cults3d", "title": "Articulated dragon launch", "caption": "caption-only Zenobia Quarteroni",
+        base = {"platform": "cults3d", "status": "published", "title": "Articulated dragon launch", "caption": "caption-only Zenobia Quarteroni",
                 "hashtags": ["hashtagonly"], "notes": "notes-only", "url": "https://example.invalid/item",
                 "media_ref": "hoard://lumiere/render/render-77"}
         base.update(fields)
@@ -184,7 +186,7 @@ class RelatedTests(Base):
     def test_a_publication_without_a_title_asks_nothing(self):
         post = self.new_post(title="")
         _, body, _ = self.get_json(f"/api/family/related?uri=hoard://mercator/post/{post['id']}&title=Typed+in+the+page&text=caption-only")
-        self.assertEqual((body["reason"], body["items"], self.calls), ("no_query", [], []))
+        self.assertEqual((body["reason"], body["items"], self.calls), ("declined", [], []))
 
     def test_the_crm_and_everything_that_is_not_a_stored_publication_is_refused(self):
         self.new_post()
@@ -194,6 +196,22 @@ class RelatedTests(Base):
             status, body, _ = self.get_json(f"/api/family/related?uri={uri}&title=Invented+client+name&text=Zenobia")
             self.assertEqual((status, body["ok"], body["reason"], body["detail"], body["items"]), (200, False, "declined", detail, []), uri)
         self.assertEqual(self.calls, [])
+
+    def test_drafts_and_archived_posts_do_not_query_memory(self):
+        for state in ("idea", "draft", "archived"):
+            post = self.new_post(status=state)
+            _, body, _ = self.get_json(f"/api/family/related?uri={post['ref']}&title=Forged+Title")
+            self.assertEqual(body["reason"], "declined")
+        self.assertEqual(self.calls, [])
+
+    def test_reading_fetches_the_exact_post_and_distinguishes_missing(self):
+        post = self.new_post()
+        status, body, _ = self.get_json(f"/api/posts/{post['id']}?view=reading")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["post"]["ref"], post["ref"])
+        self.assertNotIn("metrics", body["post"])
+        status, body, _ = self.get_json("/api/posts/999999?view=reading")
+        self.assertEqual((status, body["code"]), (404, "not_found"))
 
     def test_a_memory_that_is_down_is_a_quiet_answer(self):
         post = self.new_post()
@@ -258,8 +276,8 @@ class PageTests(unittest.TestCase):
         script = (ROOT / "static" / "publicacion.js").read_text(encoding="utf-8")
         for needle in ('src="/api/family/related.js"', 'src="/api/family/uri-links.js"', '<hoard-related id="post-related"'):
             self.assertIn(needle, page)
-        self.assertIn("hoard://mercator/post/${post.id}", script)
-        self.assertIn("window.hoardLinks?.enhance(box", script)
+        self.assertIn("hoard://mercator/post/", script)
+        self.assertIn("family.enhance(text)", script)
         for text in (page, script):                     # the page never hands the form's text or a title to the element
             self.assertNotIn("text-from", text)
             self.assertNotIn("item-title", text)
@@ -268,7 +286,7 @@ class PageTests(unittest.TestCase):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         script = (ROOT / "static" / "crm.js").read_text(encoding="utf-8")
         self.assertIn('src="/api/family/uri-links.js"', page)
-        self.assertIn("window.hoardLinks?.enhance(history", script)
+        self.assertIn("family?.enhance(history", script)
         for text in (page, script):
             self.assertNotIn("hoard-related", text)
             self.assertNotIn("related.js", text)

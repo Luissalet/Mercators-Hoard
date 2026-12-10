@@ -113,13 +113,18 @@ function setLatestBatch(id) {
   if (id !== latestBatch) {
     latestBatch = id; importedBatch = "";
     $("#sales-batch-imported").hidden = true;
-    closeSalesBatch();
   }
   $("#sales-batch-last").hidden = !id;
 }
 function renderSalesBatch() {
   const data = batchResult, result = $("#sales-batch-result");
   result.replaceChildren();
+  const family = window.mercatorFamilyView;
+  if (family && data.ref) {
+    const copy = family.copyButton(data.ref);
+    copy.className = "batch-button";
+    result.append(copy);
+  }
   const meta = el("p", "sales-batch-meta", `Fuente registrada: ${data.source} · Importado: ${dateLabel(data.imported_at)} · Filas procesadas del CSV: ${number(data.rows)} · Ventas añadidas: ${number(data.count)}`);
   meta.title = data.imported_at; result.append(meta);
   const totals = el("div", "sales-batch-currencies");
@@ -145,7 +150,7 @@ function renderSalesBatch() {
   $("#sales-batch-prev").disabled = batchPage === 0;
   $("#sales-batch-next").disabled = (batchPage + 1) * BATCH_PAGE_SIZE >= data.count;
 }
-async function openSalesBatch(id) {
+async function openSalesBatch(id, arrived = false) {
   if (!id) return;
   const version = ++batchRequest;
   if (batchId !== id) { batchResult = null; batchPage = 0; $("#sales-batch-result").replaceChildren(); }
@@ -161,17 +166,33 @@ async function openSalesBatch(id) {
     if (!response.ok || data.ok === false) throw new Error(data.error || "No se pudo leer el lote.");
     if (version !== batchRequest) return;
     batchResult = data; batchPage = 0; renderSalesBatch();
+    const family = window.mercatorFamilyView;
+    if (arrived && family) family.arrive($("#sales-batch-title"), family.words("batch"));
     $("#sales-batch-status").textContent = "Lote guardado consultado.";
   } catch (error) {
     if (version !== batchRequest) return;
     $("#sales-batch-status").textContent = "";
-    $("#sales-batch-error").textContent = error.message; $("#sales-batch-error").hidden = false;
-    $("#sales-batch-retry").hidden = false;
+    const missing = error.message.startsWith("No existe el lote de ventas");
+    const family = window.mercatorFamilyView;
+    const message = $("#sales-batch-error");
+    message.textContent = missing && family ? family.words("missing") : error.message;
+    message.hidden = false;
+    $("#sales-batch-retry").hidden = missing;
+    if (missing && arrived) $("#sales-batch-close").focus();
   }
 }
 $("#sales-batch-last").onclick = () => { void openSalesBatch(latestBatch); };
 $("#sales-batch-imported").onclick = () => { void openSalesBatch(importedBatch); };
-$("#sales-batch-close").onclick = () => { closeSalesBatch(); $("#sales-batch-last").focus(); };
+$("#sales-batch-close").onclick = () => {
+  closeSalesBatch();
+  const query = new URLSearchParams(location.search);
+  if (query.has("batch")) {
+    query.delete("batch");
+    history.replaceState(null, "", (query.size ? "?" + query : location.pathname) + "#ventas");
+  }
+  const last = $("#sales-batch-last");
+  (last.hidden ? document.querySelector('nav a[href="#ventas"]') : last)?.focus();
+};
 $("#sales-batch-retry").onclick = () => { void openSalesBatch(batchId); };
 $("#sales-batch-prev").onclick = () => { batchPage--; renderSalesBatch(); };
 $("#sales-batch-next").onclick = () => { batchPage++; renderSalesBatch(); };
@@ -325,4 +346,6 @@ window.mercatorCopilot?.register('dashboard', {
   },
   refresh() { void load(); },
 });
+const linkedBatch = new URLSearchParams(location.search || "").get("batch");
+if (linkedBatch && /^imp-\d{20}-[a-f0-9]{6}$/.test(linkedBatch)) void openSalesBatch(linkedBatch, true);
 load();

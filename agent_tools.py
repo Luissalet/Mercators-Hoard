@@ -11,6 +11,7 @@ import cults_catalog
 import calendar_export
 import crm
 import mercator_family
+import mercator_links
 import publishing
 from hoard_link.agentkit import cap_result
 from website_forms import FORM_PROPERTIES
@@ -93,7 +94,9 @@ def posts_calendar_export(args: dict) -> dict:
 
 
 def post_get(args: dict) -> dict:
-    return _store(lambda c: {"post": publishing.get_post(c, args.get("post_id"))}, write=False)
+    result = _store(lambda c: {"post": publishing.get_post(c, args.get("post_id"))}, write=False)
+    mercator_links.observe_post(result["post"])
+    return result
 
 
 def post_upsert(args: dict) -> dict:

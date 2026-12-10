@@ -7,7 +7,7 @@ behind its request guard.
 
 Rules of «related» here:
 
-* **Only a stored publication can be asked about**, by its URI (``hoard://mercator/post/<id>``). The question is
+* **Only a scheduled or published item can be asked about**, by its URI (``hoard://mercator/post/<id>``). The question is
   built on the server from the record: its title, cut to :data:`TITLE_CHARS`. The caption, the hashtags, the notes,
   the media reference, the address and every figure stay in the app. Whatever ``title`` or ``text`` the page sends is
   ignored. A publication without a title asks nothing.
@@ -19,10 +19,14 @@ Rules of «related» here:
 
 from __future__ import annotations
 
+from collections import OrderedDict
+import os
+from threading import Lock, Thread
+from time import monotonic
 from typing import Any, Callable, Optional
 from urllib.parse import unquote
 
-from hoard_link import fam_open, fam_related
+from hoard_link import fam_know, fam_open, fam_related
 from hoard_link.related_element import RELATED_JS
 from hoard_link.uri_links_element import URI_LINKS_JS
 
@@ -31,6 +35,13 @@ SCOPE = {"sphere": "work"}
 POST_PREFIX = "hoard://mercator/post/"
 CRM_PREFIX = "hoard://mercator/crm/"
 TITLE_CHARS = 120
+RELATED_TIMEOUT_S = 3.5
+RELATED_STATUSES = frozenset({"scheduled", "published"})
+SHADOW_LIMIT = 128
+_shadow_lock = Lock()
+_shadow_seen: OrderedDict[tuple[str, str], float] = OrderedDict()
+_shadow_busy = False
+_shadow_status = {"checked": 0, "matched": 0, "missing": 0, "errors": 0, "last": "idle"}
 
 RELATED_PATH = fam_related.RELATED_PATH
 RELATED_OPEN_PATH = fam_related.RELATED_PATH + fam_related.OPEN_SUFFIX
@@ -64,10 +75,10 @@ def question_for(read_post: ReadPost, uri: Any) -> Optional[dict[str, Any]]:
     lets anyone ask about."""
     post_id = post_id_of(uri)
     post = read_post(post_id) if post_id is not None else None
-    if not post:
+    if not post or post.get("status") not in RELATED_STATUSES:
         return None
     title = " ".join(str(post.get("title") or "").split())[:TITLE_CHARS].rstrip()
-    return {"uri": post_uri(post["id"]), "title": title or None}
+    return {"uri": post_uri(post["id"]), "title": title} if title else None
 
 
 def related_answer(read_post: ReadPost, query: dict[str, str]) -> dict[str, Any]:
@@ -81,7 +92,61 @@ def related_answer(read_post: ReadPost, query: dict[str, str]) -> dict[str, Any]
         limit = int(query.get("limit") or fam_related.DEFAULT_LIMIT)
     except ValueError:
         limit = fam_related.DEFAULT_LIMIT
-    return fam_related.related(uri=asked["uri"], title=asked["title"], text=None, scope=SCOPE, exclude_app=APP, limit=limit)
+    return fam_related.related(uri=asked["uri"], title=asked["title"], text=None, scope=SCOPE,
+                               exclude_app=APP, limit=limit, timeout_s=RELATED_TIMEOUT_S)
+
+
+def shadow_health() -> dict:
+    mode = "shadow" if os.environ.get("MERCATOR_KNOWLEDGE_BACKEND") == "shadow" else "local"
+    with _shadow_lock:
+        return {"backend": mode, **_shadow_status}
+
+
+def observe_post(post: dict) -> None:
+    """Compare the local read with a central card by URI, without delaying the caller."""
+    global _shadow_busy
+    if os.environ.get("MERCATOR_KNOWLEDGE_BACKEND") != "shadow" or post.get("status") not in RELATED_STATUSES:
+        return
+    uri = post_uri(post["id"])
+    key = (uri, post["updated_at"])
+    with _shadow_lock:
+        if _shadow_busy or _shadow_seen.get(key, 0) > monotonic():
+            return
+        _shadow_busy = True
+    thread = Thread(target=_check_post, args=(key,), name="mercator-memory-shadow", daemon=True)
+    try:
+        thread.start()
+    except RuntimeError:
+        with _shadow_lock:
+            _shadow_busy = False
+            _shadow_status["errors"] += 1
+            _shadow_status["last"] = "error"
+
+
+def _check_post(key: tuple[str, str]) -> None:
+    global _shadow_busy
+    uri = key[0]
+    state = "error"
+    try:
+        answer = fam_know.get(uri, scope=SCOPE, timeout_s=RELATED_TIMEOUT_S)
+        result = answer.get("result")
+        if answer.get("ok") and isinstance(result, dict):
+            if any(isinstance(item, dict) and item.get("uri") == uri for item in result.get("items") or []):
+                state = "matched"
+            elif uri in (result.get("missing") or []):
+                state = "missing"
+    except (AttributeError, TypeError, ValueError, OSError):
+        pass
+    finally:
+        with _shadow_lock:
+            _shadow_seen[key] = monotonic() + (5 if state == "error" else 600)
+            _shadow_seen.move_to_end(key)
+            if len(_shadow_seen) > SHADOW_LIMIT:
+                _shadow_seen.popitem(last=False)
+            _shadow_status["last"] = state
+            _shadow_status["checked"] += 1
+            _shadow_status["errors" if state == "error" else state] += 1
+            _shadow_busy = False
 
 
 def get(path: str, query: dict[str, str], read_post: ReadPost) -> tuple[int, Any, str]:

@@ -4,6 +4,9 @@ const STATUS_LABELS = {idea: "Idea", draft: "Borrador", scheduled: "Programada",
 const METRIC_LABELS = {views: "Visualizaciones", likes: "Me gusta", comments: "Comentarios", shares: "Compartidos", saves: "Guardados", sales: "Ventas"};
 
 const state = {meta: null, posts: [], view: "calendar", cal: "month", cursor: new Date(), platform: "", q: "", editing: null, basedOn: null, csv: "", preview: null};
+let detailVersion = 0;
+let selectedDetail = null;
+let relatedTimer = 0;
 let formBaseline = {};
 let editorVersion = 0;
 let comparisonPost = null;
@@ -64,7 +67,7 @@ function money(value, currency) {
 }
 function pad(n) { return String(n).padStart(2, "0"); }
 function dayKey(date) { return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; }
-function platformLabel(id) { return (state.meta.platforms.find(p => p.id === id) || {}).label || id; }
+function platformLabel(id) { return (state.meta?.platforms.find(p => p.id === id) || {}).label || id; }
 function platformMeta(id) { return state.meta.platforms.find(p => p.id === id) || {}; }
 function postWhen(post) { return post.scheduled_at || post.published_at || ""; }
 function postTime(post) { const w = postWhen(post); return w.length > 10 ? w.slice(11, 16) : ""; }
@@ -96,6 +99,10 @@ async function load() {
       for (const status of state.meta.statuses) $("[name=status]", $("#editor-form")).append(new Option(STATUS_LABELS[status], status));
     }
     state.posts = (await api("/api/posts?limit=1000")).posts;
+    if (selectedDetail) {
+      $("#post-detail-status").textContent = [platformLabel(selectedDetail.platform),
+        window.mercatorFamilyView.words(selectedDetail.status)].join(" · ");
+    }
     say(`${number(state.posts.length)} publicaciones`);
     render();
   } catch (error) { say(error.message); }
@@ -117,7 +124,7 @@ function chip(post) {
   const time = postTime(post);
   if (time) button.append(el("small", "", time));
   button.append(document.createTextNode(post.title || post.caption.slice(0, 40) || post.media_ref || `#${post.id}`));
-  button.addEventListener("click", () => openEditor(post));
+  button.addEventListener("click", () => openPostDetail(post.id));
   return button;
 }
 
@@ -179,8 +186,10 @@ function renderBoard() {
     column.append(head);
     for (const post of posts) {
       const card = el("div", "card st-" + post.status);
-      const title = el("h4", "", post.title || post.caption.slice(0, 60) || post.media_ref || `#${post.id}`);
-      title.addEventListener("click", () => openEditor(post));
+      const title = el("h4"), open = el("button", "post-card-title", post.title || post.caption.slice(0, 60) || `#${post.id}`);
+      open.type = "button";
+      open.addEventListener("click", () => openPostDetail(post.id));
+      title.append(open);
       const meta = el("div", "meta");
       meta.append(el("span", "badge-plat", platformLabel(post.platform)));
       const when = postWhen(post);
@@ -292,22 +301,57 @@ function showMedia(post) {
     else box.append(el("p", "ref", ref));
   } else box.append(el("p", "ref", ref.startsWith("hoard://") ? `Referencia de otra app: ${ref}` : "La vista previa aparece al guardar."));
   // «Family links»: a reference to another app's item becomes a link that opens it there.
-  window.hoardLinks?.enhance(box, {lang: "es"});
+  if (ref.startsWith("hoard://")) window.mercatorFamilyView?.enhance(box, {describe: false});
 }
 
-// «Related across the family»: only a saved publication is asked about, by its URI. The server builds the question
-// from the stored title; nothing of the form (text, notes, media) is sent.
-function showRelated(post) {
-  const box = $("#post-related-box"), related = $("#post-related");
-  if (!box || !related) return;
-  // The panel only takes room once its script has loaded (a server without the route shows nothing).
-  const ready = Boolean(window.customElements?.get("hoard-related"));
-  box.hidden = !post || !ready;
-  if (post) related.setAttribute("uri", `hoard://mercator/post/${post.id}`);
+function showPostDetail(post, arrived = false, focus = true) {
+  detailVersion += 1;
+  selectedDetail = post;
+  const family = window.mercatorFamilyView, words = family.words;
+  const detail = $("#post-detail"), heading = $("#post-detail-title"), text = $("#post-detail-text");
+  const title = post.title || [words("reading"), post.created_at?.slice(0, 10)].filter(Boolean).join(" · ");
+  detail.lang = family.language;
+  detail.hidden = false;
+  heading.textContent = title;
+  $("#post-detail-close").textContent = words("list");
+  $("#post-detail-edit").textContent = words("edit");
+  $("#post-detail-edit").hidden = false;
+  detail.querySelector(".post-copy-address")?.remove();
+  const copy = family.copyButton(post.ref || "hoard://mercator/post/" + post.id);
+  copy.classList.add("ghost", "post-copy-address");
+  $("#post-detail-edit").after(copy);
+  $("#post-detail-status").textContent = [platformLabel(post.platform), words(post.status)].filter(Boolean).join(" · ");
+  text.replaceChildren();
+  for (const [label, value] of [["caption", post.caption], ["notes", post.notes],
+    ["media", post.media_ref?.startsWith("hoard://") ? post.media_ref : ""]]) {
+    if (!value) continue;
+    const section = el("section", "post-detail-field");
+    section.append(el("h3", "", words(label)), el("p", "", value));
+    text.append(section);
+  }
+  family.enhance(text);
+  const related = $("#post-related");
+  related.lang = detail.lang;
+  const canAsk = Boolean(post.title?.trim()) && ["scheduled", "published"].includes(post.status);
+  related.hidden = !canAsk;
+  if (canAsk) related.setAttribute("uri", post.ref || "hoard://mercator/post/" + post.id);
   else related.removeAttribute("uri");
-  if (post && !ready) window.customElements?.whenDefined("hoard-related").then(() => {
-    if (state.editing?.id === post.id && $("#editor").open) box.hidden = false;
-  });
+  if (!canAsk) $("#post-related-status").hidden = true;
+  if (arrived) family.arrive(heading, title);
+  else if (focus) {
+    history.replaceState(null, "", "#post-" + post.id);
+    heading.focus();
+  }
+}
+
+function closePostDetail() {
+  detailVersion += 1;
+  selectedDetail = null;
+  $("#post-detail").hidden = true;
+  $("#post-related").removeAttribute("uri");
+  $("#post-related-status").hidden = true;
+  if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname + location.search);
+  $('[data-view][aria-selected="true"]').focus();
 }
 
 function openEditor(post, preset, origin) {
@@ -339,7 +383,7 @@ function openEditor(post, preset, origin) {
   $("#compare-result").hidden = true;
   $(".metric-comparison").removeAttribute("aria-busy");
   $("#compare-message").textContent = "Cargando lecturas…";
-  updateCounters(); showMedia(post); showRelated(post);
+  updateCounters(); showMedia(post);
   if (post) loadMetrics(post.id);
   if (!$("#editor").open) $("#editor").showModal();
   if (post) history.replaceState(null, "", "#post-" + post.id);
@@ -414,6 +458,7 @@ async function savePost(extra) {
     const active = document.activeElement;
     const selection = editorForm().contains(active)
       ? {input:active,start:active.selectionStart,end:active.selectionEnd} : null;
+    if (selectedDetail?.id === result.post.id) showPostDetail(result.post, false, false);
     openEditor(result.post);
     for(const [key,value] of Object.entries(pending)) field(key).value=value ?? '';
     updateCounters();
@@ -650,7 +695,29 @@ function wire() {
     $("#metrics-box").scrollIntoView({block: "start"});
     $("#metrics-title").focus({preventScroll: true});
   });
-  $("#editor").addEventListener("close", () => { if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname); });
+  $("#editor").addEventListener("close", () => {
+    if (selectedDetail) {
+      history.replaceState(null, "", "#post-" + selectedDetail.id);
+      $("#post-detail-edit").focus();
+    } else if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname + location.search);
+  });
+  $("#post-detail-close").addEventListener("click", closePostDetail);
+  $("#post-detail-edit").addEventListener("click", () => {
+    if (selectedDetail) openEditor({...selectedDetail});
+    else void openFromHash();
+  });
+  const related = $("#post-related"), relatedStatus = $("#post-related-status");
+  for (const event of ["click", "auxclick"]) related.addEventListener(event, window.mercatorFamilyView.openRelated, true);
+  related.addEventListener("hoard-related-state", event => {
+    clearTimeout(relatedTimer);
+    relatedStatus.hidden = true;
+    const show = key => {
+      relatedStatus.textContent = window.mercatorFamilyView.words(key);
+      relatedStatus.hidden = false;
+    };
+    if (event.detail.state === "loading") relatedTimer = setTimeout(() => { if (!related.hidden) show("slow"); }, 1500);
+    if (event.detail.state === "unavailable") show(related.data?.reason === "memory_unavailable" ? "stopped" : "memoryError");
+  });
   $("#import-platform").addEventListener("change", () => { $("#import-platform").dataset.touched = "1"; });
   for (const name of ["platform", "title", "caption", "hashtags"]) field(name).addEventListener("input", updateCounters);
   field("media_ref").addEventListener("change", () => showMedia(state.editing));
@@ -672,7 +739,12 @@ function wire() {
   });
   $("#delete-post").addEventListener("click", async () => {
     if (!state.editing || !confirm("¿Borrar esta publicación y sus métricas? No se puede deshacer (puedes archivarla en su lugar).")) return;
-    try { await api("/api/posts/delete", {post_id: state.editing.id}); $("#editor").close(); await load(); }
+    try {
+      await api("/api/posts/delete", {post_id: state.editing.id});
+      if (selectedDetail?.id === state.editing.id) closePostDetail();
+      $("#editor").close();
+      await load();
+    }
     catch (error) { $("#editor-message").textContent = error.message; }
   });
   $("#suggest-post").addEventListener("click", async () => {
@@ -691,6 +763,7 @@ function wire() {
         item.append(el("span", "", text), use); list.append(item);
       }
       list.hidden = false; message.textContent = r.note;
+      window.mercatorFamilyView.enhance(list, {describe: false});
     } catch (error) { message.textContent = error.message; list.hidden = true; }
   });
   $("#metric-pick").addEventListener("change", () => { if (state.editing) loadMetrics(state.editing.id); });
@@ -709,15 +782,53 @@ function wire() {
     } catch (error) { message.textContent = error.message; }
   });
   setupImport();
-  window.addEventListener("hashchange", openFromHash);
+  window.addEventListener("hashchange", () => void openFromHash());
 }
 
-function openFromHash() {
-  const match = location.hash.match(/^#post-(\d+)$/);
-  if (!match) return;
-  const post = state.posts.find(p => p.id === Number(match[1]));
-  if (post && !$("#editor").open) openEditor(post);
+function openPostDetail(id) {
+  history.replaceState(null, "", "#post-" + id);
+  void openFromHash(false);
+}
+
+async function openFromHash(arrived = true) {
+  const match = location.hash.match(/^#post-(\d{1,12})$/);
+  if (!match) {
+    if (!$("#post-detail").hidden) closePostDetail();
+    return;
+  }
+  if ($("#editor").open) return;
+  const version = ++detailVersion, family = window.mercatorFamilyView, words = family.words;
+  selectedDetail = null;
+  const detail = $("#post-detail"), heading = $("#post-detail-title"), edit = $("#post-detail-edit");
+  detail.lang = family.language;
+  detail.hidden = false;
+  heading.textContent = words("reading");
+  $("#post-detail-close").textContent = words("list");
+  $("#post-detail-status").textContent = words("loading");
+  $("#post-detail-text").replaceChildren();
+  detail.querySelector(".post-copy-address")?.remove();
+  $("#post-related").hidden = true;
+  $("#post-related").removeAttribute("uri");
+  edit.hidden = true;
+  try {
+    const response = await fetch("/api/posts/" + match[1] + "?view=reading");
+    const data = await response.json();
+    if (version !== detailVersion) return;
+    if (response.status === 404 && data.code === "not_found") {
+      heading.textContent = words("missing");
+      $("#post-detail-status").textContent = "";
+      heading.focus();
+    } else if (response.ok && data.post) showPostDetail(data.post, arrived);
+    else throw new Error("Publication could not be read");
+  } catch {
+    if (version !== detailVersion) return;
+    $("#post-detail-status").textContent = words("failed");
+    edit.textContent = words("retry");
+    edit.hidden = false;
+    edit.focus();
+  }
 }
 
 wire();
-load().then(openFromHash);
+void openFromHash();
+void load();

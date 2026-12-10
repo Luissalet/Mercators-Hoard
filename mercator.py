@@ -359,7 +359,7 @@ def sales_batch(batch: str) -> dict:
     for line in lines:
         totals[line["currency"]] = totals.get(line["currency"], Decimal("0")) + Decimal(line["amount"])
     return {"ok": True, "batch": batch.strip(), "source": "cults-csv", "imported_at": meta["imported_at"], "rows": meta["rows"],
-            "count": len(lines), "lines": lines,
+            "count": len(lines), "lines": lines, "ref": f"hoard://mercator/sale-batch/{batch.strip()}",
             "by_currency": [{"currency": key, "income": str(value)} for key, value in sorted(totals.items())]}
 
 
@@ -494,6 +494,7 @@ def background_refresh(stop: threading.Event) -> None:
 
 STATIC_FILES = {
     "/copilot-context.js": ("copilot-context.js", "text/javascript; charset=utf-8"),
+    "/family-view.js": ("family-view.js", "text/javascript; charset=utf-8"),
     "/crm.js": ("crm.js", "text/javascript; charset=utf-8"),
     "/crm.css": ("crm.css", "text/css; charset=utf-8"),
     "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
@@ -537,11 +538,9 @@ def publishing_meta() -> dict:
 
 def post_for_links(post_id: int) -> dict | None:
     """The stored publication «related across the family» builds its question from; None when there is none."""
-    try:
-        with reading() as conn:
-            return publishing.get_post(conn, post_id, metrics=False)
-    except ValueError:
-        return None
+    with reading() as conn:
+        row = conn.execute("SELECT id, title, status FROM posts WHERE id=?", (post_id,)).fetchone()
+        return dict(row) if row is not None else None
 
 
 def post_media_file(post_id: int) -> tuple[Path, str] | None:
@@ -654,7 +653,8 @@ class Handler(BaseHTTPRequestHandler):
         path, query = parts.path, {key: values[0] for key, values in parse_qs(parts.query).items()}
         try:
             if path == "/api/health":
-                self._json(200, {"service": "mercator-hoard", "status": "ok", "hoard_link": mercator_family.health_block()})
+                self._json(200, {"service": "mercator-hoard", "status": "ok", "hoard_link": mercator_family.health_block(),
+                                 "memory_shadow": mercator_links.shadow_health()})
             elif path == "/api/summary":
                 self._json(200, summary())
             elif path == "/api/publishing/meta":
@@ -703,7 +703,13 @@ class Handler(BaseHTTPRequestHandler):
                     self._serve_media(post_id)
                 else:
                     with reading() as conn:
-                        post = publishing.get_post(conn, post_id)
+                        detail = query.get("view") == "reading"
+                        if detail and not conn.execute("SELECT 1 FROM posts WHERE id=?", (post_id,)).fetchone():
+                            self._json(404, {"code": "not_found"})
+                            return
+                        post = publishing.get_post(conn, post_id, metrics=not detail)
+                    if detail:
+                        mercator_links.observe_post(post)
                     self._json(200, {"post": post})
             elif path == "/api/websites":
                 self._json(200, website_publisher(DATA).status(query.get("slug")))

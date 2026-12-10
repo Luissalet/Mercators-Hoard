@@ -4,6 +4,7 @@
   const $ = s => root.querySelector(s);
   const labels = {lead:'Contacto inicial',qualified:'Cualificada',proposal:'Propuesta',negotiation:'Negociación',won:'Ganada',lost:'Perdida',archived:'Archivada'};
   const filters = $('#crm-filters'), editor = $('#crm-editor'), message = $('#crm-message');
+  const family = window.mercatorFamilyView;
   let offset = 0, total = 0, busy = false, currentKind = '', current = null, activityAttempt = null;
   let loadVersion = 0;
   let fieldId = 0;
@@ -92,7 +93,7 @@
     input.value=value??'';if(type==='number'){input.min=0;input.max=100;input.step=1;}
     if(type==='textarea')wrap.classList.add('crm-wide');wrap.append(caption,input);form.append(wrap);return input;
   }
-  async function edit(kind,id=null,previous=null) {
+  async function edit(kind,id=null,previous=null,arrived=false) {
     let row=id?await request('/api/crm/get?'+new URLSearchParams({kind,id})):{};
     const companies=[];
     if(kind==='deal'){
@@ -114,7 +115,8 @@
       ? {index: oldActivity?.contains(active) ? 1 : 0, name: active.name,
           start: active.selectionStart, end: active.selectionEnd} : null;
     currentKind=kind;current=row;if(!previous)activityAttempt=null;editor.replaceChildren();editor.hidden=false;
-    editor.append(node('h3',`${id?'Editar':'Añadir'} ${kind==='company'?'empresa':'oportunidad'}`));
+    const heading = node('h3', row.name || row.title || (kind === 'company' ? 'Añadir empresa' : 'Añadir oportunidad'));
+    editor.append(heading);
     const form=node('form'),grid=node('div');grid.className='crm-fields';form.append(grid);
     if(kind==='company'){field(grid,'name','Empresa',row.name,'text',null,true);field(grid,'segment','Segmento',row.segment);}
     else {field(grid,'company_id','Empresa',row.company_id||companies[0].id,'text',companies.map(c=>[c.id,c.name]),true);field(grid,'title','Oportunidad',row.title,'text',null,true);}
@@ -131,6 +133,7 @@
     field(grid,'source_ref','Fuente (referencia Hoard)',row.source_ref);field(grid,'notes','Notas',row.notes,'textarea');
     const actions=node('div');actions.className='crm-actions';const save=node('button','Guardar'),cancel=node('button','Cerrar editor');save.type='submit';save.className='primary';cancel.type='button';cancel.onclick=()=>{editor.hidden=true;editor.replaceChildren();};actions.append(save,cancel);
     if(kind==='company'&&id){const related=node('button','Ver sus oportunidades');related.type='button';related.onclick=()=>companyScope({id:row.id,name:row.name});actions.append(related);}
+    if (id && row.ref && family) actions.append(family.copyButton(row.ref));
     form.append(actions);
     formBaseline = values(form);
     for (const [key,value] of Object.entries(pending)) {
@@ -179,13 +182,14 @@
         if(activity.kind==='change'){const details=node('details');details.append(node('summary','Cambio registrado'),node('pre',JSON.stringify(JSON.parse(activity.note),null,2)));li.append(details);}else li.append(node('p',activity.note),node('small',activity.source_ref));history.append(li);
       }editor.append(history);
       // «Family links»: the source references of the activity open in the app that owns them.
-      window.hoardLinks?.enhance(history, {lang: 'es'});
+      family?.enhance(history, {describe: false});
     }
     if(focus) {
       const input=editor.querySelectorAll('form')[focus.index]?.elements.namedItem(focus.name);
       input?.focus();
       if(input && typeof focus.start==='number') input.setSelectionRange(focus.start,focus.end);
-    } else if(!previous) grid.querySelector('input,select')?.focus();
+    } else if (arrived && family) family.arrive(heading, row.name || row.title);
+    else if (!previous) grid.querySelector('input,select')?.focus();
     lock(busy);
   }
   filters.onsubmit=e=>{e.preventDefault();offset=0;void work(load);};
@@ -196,11 +200,26 @@
   $('#crm-prev').onclick=()=>{offset=Math.max(0,offset-50);void work(load);};
   $('#crm-next').onclick=()=>{offset+=50;void work(load);};
   for(const format of ['json','csv'])$('#crm-export-'+format).onclick=()=>void work(async()=>{const data=await request('/api/crm/export?'+query());const payload=format==='csv'?'\ufeff'+data.csv:JSON.stringify(data,null,2),url=URL.createObjectURL(new Blob([payload],{type:format==='csv'?'text/csv;charset=utf-8':'application/json'})),a=node('a');a.href=url;a.download='mercator-crm.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-  void work(load);
-  // Open by URI: /?crm=deal-<id>#crm (or company-<id>) opens that record once the first listing is in.
   const linked = new URLSearchParams(location.search || '').get('crm')?.match(/^(company|deal)-([a-f0-9]{32})$/);
-  if (linked) (async () => {
-    while (busy) await new Promise(resolve => setTimeout(resolve, 50));
-    void work(() => edit(linked[1], linked[2]));
-  })();
+  if (!linked) void work(load);
+  else void work(async () => {
+    try {
+      await edit(linked[1], linked[2], null, true);
+    } catch (error) {
+      if (error.message !== 'Registro CRM no encontrado' || !family) throw error;
+      editor.hidden = false;
+      const heading = node('h3', family.words('missing')), list = node('button', family.words('list'));
+      heading.lang = list.lang = family.language;
+      heading.tabIndex = -1;
+      list.type = 'button';
+      list.onclick = () => {
+        editor.hidden = true;
+        history.replaceState(null, '', '#crm');
+        $('#crm-new-company').focus();
+      };
+      editor.replaceChildren(heading, list);
+      heading.focus();
+    }
+    await load();
+  });
 })();

@@ -126,6 +126,7 @@ class CRMTests(unittest.TestCase):
         with mercator.reading() as conn:
             items = crm.agenda_items(conn, date(2026,10,5), date(2026,10,10), 'http://127.0.0.1:5195')
         self.assertEqual(items[0]['start'], '2026-10-08')
+        self.assertTrue(items[0]['url'].endswith(f"/?crm=deal-{deal['id']}#crm"))
         answer = mercator_family.agenda(mercator.agenda_provider,'2026-10-05','2026-10-10','work')
         self.assertTrue(answer['ok'], answer)
         self.assertEqual(answer['items'][0]['kind'], 'followup')

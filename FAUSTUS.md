@@ -8,3 +8,9 @@ Mercator sirve sus herramientas nativas en `GET /api/agent/tools` y admite llama
 - `plausible_history` devuelve las capturas guardadas localmente. Su campo `comparison` contiene la pareja compatible más reciente dentro de la lista o `null` cuando no la hay. Se emparejan por proyecto, origen y consulta, admitiendo periodos distintos. `before_id` y `after_id` identifican las capturas. Cada fila lleva las dimensiones y los valores anteriores, posteriores y su cambio en el orden de las métricas de la consulta. Si falta un valor o la métrica no es numérica, el cambio es `null`.
 
 La sección **Analítica web → Ver consultas guardadas** muestra la misma comparación que `GET /api/analytics/history` y MCP. La lectura del historial usa las capturas locales.
+
+## Elementos de la familia
+
+El manifiesto declara direcciones para fichas de publicaciones, webs, lotes de ventas, empresas y oportunidades. `post_get`, `sales_batch_get` y `crm_get` devuelven sus referencias. El acceso desde la agenda familiar abre la oportunidad que generó el seguimiento.
+
+En una publicación programada o publicada, «Relacionado» consulta la memoria central con el título guardado. `MERCATOR_KNOWLEDGE_BACKEND=shadow` añade una comprobación en segundo plano en `post_get` y en la ficha de lectura. El resultado se consulta en `/api/health`.
