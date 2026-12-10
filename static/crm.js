@@ -130,13 +130,11 @@
     if(type==='textarea')wrap.classList.add('crm-wide');wrap.append(caption,input);form.append(wrap);return input;
   }
   async function edit(kind,id=null,previous=null,arrived=false) {
-    let row=id?await request('/api/crm/get?'+new URLSearchParams({kind,id})):{};
-    const companies=[];
-    if(kind==='deal'){
-      let start=0, companyTotal=1;
-      while(start<companyTotal){const page=await request('/api/crm?limit=500&offset='+start);companies.push(...page.companies);companyTotal=page.company_total;start+=500;}
-      if(!companies.length)throw new Error('Añade una empresa antes de crear una oportunidad.');
-    }
+    const [row, {companies}] = await Promise.all([
+      id ? request('/api/crm/get?' + new URLSearchParams({kind, id})) : {},
+      kind === 'deal' ? request('/api/crm/companies') : {companies: []},
+    ]);
+    if (kind === 'deal' && !companies.length) throw new Error('Añade una empresa antes de crear una oportunidad.');
     if(previous && !previous.form.isConnected) return;
     const pending = previous ? window.mercatorCopilot.changed(values(previous.form), previous.sent) : {};
     const active = document.activeElement;

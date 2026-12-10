@@ -225,6 +225,11 @@ def records(conn, args):
     return company_rows, deals
 
 
+def company_choices(conn):
+    rows = conn.execute("SELECT id, json_extract(body, '$.name') AS name FROM crm_companies ORDER BY updated_at DESC")
+    return {'companies': [dict(row) for row in rows]}
+
+
 def listing(conn, args):
     try:
         limit, offset = int(args.get('limit', 100)), int(args.get('offset', 0))

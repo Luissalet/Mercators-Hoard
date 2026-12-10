@@ -239,7 +239,8 @@ function renderInbox() {
     });
     const review = action(record.handled ? "markPending" : "markHandled", async () => {
       const current = selection;
-      review.disabled = true;
+      const buttons = [...actions.querySelectorAll("button")].filter(button => !button.disabled);
+      for (const button of buttons) button.disabled = true;
       try {
         await api("/submissions/review", {slug: current.slug, source: record.source,
           reference: record.reference, handled: !record.handled});
@@ -247,7 +248,7 @@ function renderInbox() {
       } catch (error) {
         if (selection === current) $("inbox-message").textContent = words(error.message === "unknown_submission" ? error.message : "internal");
       } finally {
-        review.disabled = false;
+        for (const button of buttons) button.disabled = false;
       }
     });
     const actions = element("div", "", "site-actions");
@@ -263,16 +264,9 @@ async function chooseCompany(record, actions, trigger) {
   trigger.disabled = true;
   message.textContent = words("loading");
   try {
-    const companies = [];
-    let offset = 0, total = 0;
-    do {
-      const response = await fetch("/api/crm?limit=500&offset=" + offset);
-      if (!response.ok) throw new Error("internal");
-      const data = await response.json();
-      companies.push(...data.companies);
-      total = data.company_total;
-      offset += 500;
-    } while (offset < total);
+    const response = await fetch("/api/crm/companies");
+    if (!response.ok) throw new Error("internal");
+    const {companies} = await response.json();
     if (selection !== current || !actions.isConnected) return;
     if (!companies.length) {
       message.textContent = words("noCompanies") + " ";

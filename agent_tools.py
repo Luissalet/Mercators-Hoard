@@ -358,7 +358,8 @@ TOOLS.extend([
      "annotations":{"readOnlyHint":False,"destructiveHint":False,"idempotentHint":True,"openWorldHint":True},"run":plausible_query},
     {"name":"plausible_history", "description":"Read saved website-statistics snapshots without network access. Read-only.\nLeer históricos de analítica web con consulta, fecha, origen y valores exactos.",
      "inputSchema":_schema({"project":STRING,"limit":INTEGER}),"annotations":_ann(True),"run":plausible_history},
-    {"name":"plausible_compare", "description":"Compare two compatible saved website-statistics snapshots without refreshing the source.",
+    {"name":"plausible_compare", "description":"Compare two compatible saved website-statistics snapshots without refreshing the source.\n"
+                                               "Compara valores y cambios por dimensión de dos capturas guardadas.",
      "inputSchema":_schema({"before_id":STRING,"after_id":STRING}, ["before_id","after_id"]),
      "annotations":_ann(True),"run":plausible_compare},
 ])
@@ -418,11 +419,13 @@ TOOLS.extend([
      "inputSchema": _schema({"kind": {"type": "string", "enum": ["company", "deal"]},
                               "id": STRING, "fields": {"type": "object"}}, ["kind", "id", "fields"]),
      "annotations": _ann(False, False), "run": _crm_patch},
-    {"name": "crm_deal_from_submission", "description": "Open or create the deal for a form submission. Use its slug, source and reference.",
+    {"name": "crm_deal_from_submission", "description": "Open or create the deal for a form submission. Use its slug, source and reference.\n"
+                                                       "Abre o crea una oportunidad a partir del envío de una web.",
      "inputSchema": _schema({"slug": STRING, "source": STRING, "reference": STRING, "company_id": STRING},
                             ["slug", "source", "reference", "company_id"]),
      "annotations": _ann(False, True), "run": _crm_from_submission},
-    {"name": "crm_share_followup", "description": "Record an existing deal action as a commitment in the contacts app.",
+    {"name": "crm_share_followup", "description": "Record an existing deal action as a commitment in the contacts app.\n"
+                                                 "Anota el compromiso y devuelve la dirección del destino.",
      "inputSchema": _schema({"id": STRING}, ["id"]),
      "annotations": _ann(False, True), "run": _crm_share_followup},
     {"name": "crm_company_save", "description": "Crear o editar una empresa/cliente con proyecto, responsable y referencia People (write).\nPara editar: id y expected_revision.",
@@ -433,6 +436,9 @@ TOOLS.extend([
      "annotations": _ann(False, False), "run": lambda a: _crm_save('deal', a)},
     {"name": "crm_list", "description": "Buscar empresas y oportunidades por proyecto, etapa, responsable o texto. Read-only.\nListas paginadas; lectura local.",
      "inputSchema": _schema({**CRM_FILTERS, "limit": {"type": "integer", "minimum": 1, "maximum": 500}, "offset": {"type": "integer", "minimum": 0}}), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.listing(c, a), write=False)},
+    {"name": "crm_company_choices", "description": "List company names and IDs for creating or editing a deal. Read-only.\n"
+                                                   "Devuelve las empresas disponibles para abrir una oportunidad.",
+     "inputSchema": _schema({}), "annotations": _ann(True), "run": lambda _: _store(crm.company_choices, write=False)},
     {"name": "crm_get", "description": "Ficha de empresa u oportunidad con revisión, referencias e historial reciente. Read-only.\nHasta 200 actividades recientes registradas y fechas.",
      "inputSchema": _schema({"kind": {"type": "string", "enum": ["company", "deal"]}, "id": STRING}, ["kind", "id"]), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.get(c, a['kind'], a['id']), write=False)},
     {"name": "crm_activity_add", "description": "Anotar una interacción comercial real con fuente opcional y fecha (write).\nrequest_id evita duplicar reintentos; no envía mensajes.",
@@ -444,13 +450,15 @@ TOOLS.extend([
 ])
 TOOLS.append({
     "name": "post_media_sources",
-    "description": "Search the central work memory for family items that can serve as publication sources.",
+    "description": "Search the central work memory for family items that can serve as publication sources.\n"
+                   "Busca material de otras aplicaciones para preparar una publicación.",
     "inputSchema": _schema({"q": STRING}, ["q"]),
     "annotations": _ann(True), "run": lambda args: mercator_links.find_media_sources(args["q"]),
 })
 TOOLS.append({
     "name": "post_share_card",
-    "description": "Publish a short card for a scheduled or published post to central memory. Returns its original address.",
+    "description": "Share a scheduled or published post card in central memory. Returns its original address.\n"
+                   "Guarda título, estado, fechas y dirección de la publicación en la memoria central.",
     "inputSchema": _schema({"post_id": INTEGER}, ["post_id"]),
     "annotations": _ann(False, True), "run": post_share_card,
 })

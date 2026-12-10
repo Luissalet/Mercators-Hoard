@@ -706,6 +706,9 @@ class Handler(BaseHTTPRequestHandler):
                 import agent_tools
                 name = {"/api/crm": "crm_list", "/api/crm/get": "crm_get", "/api/crm/summary": "crm_summary", "/api/crm/export": "crm_export"}[path]
                 self._json(200, agent_tools.call_tool(name, query, cap=False))
+            elif path == "/api/crm/companies":
+                with reading() as conn:
+                    self._json(200, crm.company_choices(conn))
             elif re.fullmatch(r"/api/posts/\d+(/media)?", path):
                 post_id = int(path.split("/")[3])
                 if path.endswith("/media"):

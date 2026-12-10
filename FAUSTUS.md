@@ -27,6 +27,8 @@ En una publicación programada o publicada, «Relacionado» consulta la memoria 
 
 `crm_share_followup`, o `POST /api/crm/share-followup`, registra un compromiso en People con la acción guardada, la fecha y el contacto de la oportunidad. El destino devuelve la referencia del compromiso y deduplica la misma acción de origen.
 
+`crm_company_choices` y `GET /api/crm/companies` devuelven los nombres e identificadores que usan los selectores de empresa.
+
 ## Cola de publicaciones
 
 `posts_queue` y `GET /api/posts/queue` devuelven los recuentos y las primeras diez fichas de cada grupo de la cola. Incluyen el estado de la programación y las direcciones de las publicaciones. Las fechas sin hora vencen al terminar ese día.
