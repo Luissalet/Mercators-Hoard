@@ -36,11 +36,11 @@ class CRMTests(unittest.TestCase):
         self.assertEqual([d['id'] for d in result['deals']], [cad['id']])
         self.assertEqual(result['companies'][0]['id'], self.company['id'])
         self.assertEqual(agent_tools.call_tool('crm_list', {'q': 'Estudio'})['deal_total'], 2)
+        self.assertEqual(agent_tools.call_tool('crm_get', {'kind':'deal','id':ia['id']})['revision'], 1)
 
     def test_company_choices_only_returns_fields_needed_by_the_selector(self):
         answer = agent_tools.call_tool('crm_company_choices', {})
         self.assertEqual(answer['companies'], [{'id': self.company['id'], 'name': self.company['name']}])
-        self.assertEqual(agent_tools.call_tool('crm_get', {'kind':'deal','id':ia['id']})['revision'], 1)
 
     def test_updates_require_revision_and_preserve_fields(self):
         deal = self.deal()
