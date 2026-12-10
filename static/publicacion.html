@@ -97,21 +97,25 @@
             <p id="campaign-revision-status" role="status"></p>
           </details>
           <section id="campaign-findings" aria-label="Hallazgos de campaña" hidden></section>
-          <details id="campaign-dataset">
-            <summary data-campaign-en="Send readings to analysis">Enviar lecturas a análisis</summary>
-            <p id="campaign-dataset-range"></p>
-            <button type="button" class="ghost" id="campaign-dataset-all" hidden data-campaign-en="Use all readings">Usar todas las lecturas</button>
-            <form id="campaign-dataset-form" class="campaign-form">
-              <label><span data-campaign-en="Project">Proyecto</span><select name="project" required></select></label>
-              <button type="submit" class="ghost" data-campaign-en="Send readings">Enviar lecturas</button>
-            </form>
-            <p id="campaign-project-status" role="status"></p>
-            <p id="campaign-dataset-status" role="status"></p>
-          </details>
-          <section id="campaign-dataset-history" aria-labelledby="campaign-dataset-title" hidden>
-            <h4 id="campaign-dataset-title" data-campaign-en="Analysis deliveries">Entregas de análisis</h4>
-            <div id="campaign-dataset-links"></div>
-          </section>
+          <div id="campaign-analysis-home">
+            <div id="campaign-analysis">
+              <details id="campaign-dataset">
+                <summary data-campaign-en="Send readings to analysis">Enviar lecturas a análisis</summary>
+                <p id="campaign-dataset-range"></p>
+                <button type="button" class="ghost" id="campaign-dataset-all" hidden data-campaign-en="Use all readings">Usar todas las lecturas</button>
+                <form id="campaign-dataset-form" class="campaign-form">
+                  <label><span data-campaign-en="Project">Proyecto</span><select name="project" required></select></label>
+                  <button type="submit" class="ghost" data-campaign-en="Send readings">Enviar lecturas</button>
+                </form>
+                <p id="campaign-project-status" role="status"></p>
+                <p id="campaign-dataset-status" role="status"></p>
+              </details>
+              <section id="campaign-dataset-history" aria-labelledby="campaign-dataset-title" hidden>
+                <h4 id="campaign-dataset-title" data-campaign-en="Analysis deliveries">Entregas de análisis</h4>
+                <div id="campaign-dataset-links"></div>
+              </section>
+            </div>
+          </div>
         </section>
         <p id="post-share-status" role="status" hidden></p>
         <p id="post-related-status" role="status" hidden></p>
@@ -207,6 +211,7 @@
               <span id="compare-copy"></span>
             </div>
             <p id="compare-copy-status" class="form-message" role="status"></p>
+            <div id="compare-analysis"></div>
             <div class="table-wrap"><table class="comparison-table">
               <caption data-compare-en="Changes between readings">Cambios entre las dos lecturas</caption>
               <thead><tr><th scope="col" data-compare-en="Metric">Métrica</th><th scope="col" data-compare-en="Start">Inicio</th><th scope="col" data-compare-en="End">Final</th><th scope="col" data-compare-en="Change">Cambio</th><th scope="col" data-compare-en="Change %">Cambio %</th></tr></thead>

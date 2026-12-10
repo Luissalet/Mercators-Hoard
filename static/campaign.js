@@ -8,6 +8,8 @@
   const revisionForm = document.querySelector("#campaign-revision-form");
   const revisionStatus = document.querySelector("#campaign-revision-status");
   const findings = document.querySelector("#campaign-findings");
+  const analysis = document.querySelector("#campaign-analysis");
+  const analysisHome = analysis.parentElement;
   const dataset = document.querySelector("#campaign-dataset");
   const datasetForm = document.querySelector("#campaign-dataset-form");
   const datasetRange = document.querySelector("#campaign-dataset-range");
@@ -170,13 +172,21 @@
     datasetAll.hidden = !range;
   }
 
-  function openDataset(range) {
+  function openDataset(range, container) {
+    container.append(analysis);
     selectReadings(range);
     datasetStatus.replaceChildren();
     dataset.open = true;
     const summary = dataset.querySelector("summary");
     summary.scrollIntoView({block: "nearest"});
     summary.focus({preventScroll: true});
+  }
+
+  function returnDataset() {
+    if (analysis.parentElement === analysisHome) return;
+    analysisHome.append(analysis);
+    dataset.open = false;
+    selectReadings(null);
   }
 
   async function loadProjects() {
@@ -205,6 +215,7 @@
 
   function clear() {
     generation += 1;
+    returnDataset();
     current = null;
     panel.hidden = true;
     output.replaceChildren();
@@ -335,5 +346,5 @@
     }
   });
 
-  window.mercatorCampaign = {show, clear, showReadingRevision, openDataset};
+  window.mercatorCampaign = {show, clear, showReadingRevision, openDataset, returnDataset};
 })();

@@ -29,7 +29,7 @@ Mercator brings project figures together in a local dashboard. It stores records
 - Link creative revisions with an effective date. **Open metrics** jumps to the chart, and the comparison links to the revision in effect for each reading.
 - **Copy comparison address** keeps the two selected dates in a family link that opens the comparison directly.
 - Findings received from other applications keep their period, chart, figure and exact row revision. Each finding has a direct address within the publication.
-- **Send readings to analysis** registers a project table with the metrics and creative revisions and sends it to Nightingale. Start from the comparison to send both displayed readings and the readings in between. The publication links to the confirmed dataset and shows the covered dates and row count.
+- **Send readings to analysis** registers a project table with the metrics and creative revisions and sends it to Nightingale. Send both displayed readings and the readings in between from the comparison while keeping the publication editor open. The publication links to the confirmed dataset and shows the covered dates and row count.
 - **Analysis deliveries** shows the saved tables and links to the confirmed datasets. Use **Check delivery** to recover a pending result from its original table, even after adding readings.
 - The **Publishing queue** shows overdue scheduled posts, upcoming posts for the next seven days, and ideas and drafts pending scheduling. It shows counts and opens each post directly.
 - **Save to central memory** shares a scheduled or published post card with its title, status, platform, dates and original address. The result indicates whether the card was saved or is awaiting delivery.

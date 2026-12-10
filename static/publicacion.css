@@ -108,6 +108,9 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .comparison-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-block:.6rem}
 .comparison-actions button{min-height:38px}
 #compare-copy-status:empty{display:none}
+#compare-analysis:not(:empty){border-block:1px solid var(--line);margin-block:.65rem;padding-block:.55rem}
+#compare-analysis summary{padding-block:.45rem;cursor:pointer}
+#compare-analysis p:empty{display:none}
 .comparison-readings{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0;color:var(--quiet);font-size:.78rem}
 .comparison-readings dt{margin-bottom:.35rem}
 .comparison-readings dd{margin:0;color:var(--bright);line-height:1.5}

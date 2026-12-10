@@ -14,7 +14,6 @@ let detailVersion = 0;
 let selectedDetail = null;
 let returnFromMetrics = false;
 let comparisonSelection = null;
-let comparisonTransfer = null;
 let metadataRequest = null;
 let relatedTimer = 0;
 let queueVersion = 0;
@@ -478,6 +477,7 @@ async function sharePostCard() {
 
 function openEditor(post, preset, origin, range = null) {
   editorVersion += 1;
+  window.mercatorCampaign.returnDataset();
   state.editing = post || null;
   state.basedOn = origin || null;
   const form = editorForm();
@@ -696,6 +696,7 @@ async function compareMetrics(range = null) {
   const result = $("#compare-result"), message = $("#compare-message"), section = $(".metric-comparison");
   const family = window.mercatorFamilyView;
   comparisonSelection = null;
+  window.mercatorCampaign.returnDataset();
   result.hidden = true;
   section.removeAttribute("aria-busy");
   const from = range?.from || new Date($("#compare-from").value);
@@ -912,16 +913,13 @@ function wire() {
     $("#metrics-title").focus({preventScroll: true});
   });
   $("#editor").addEventListener("close", () => {
-    const transfer = comparisonTransfer;
-    comparisonTransfer = null;
-    if (transfer && selectedDetail?.id !== transfer.post.id) showPostDetail(transfer.post, false, false);
+    window.mercatorCampaign.returnDataset();
     if (selectedDetail) {
       const url = new URL(location.href);
       clearMetricsAddress(url);
       url.hash = "post-" + selectedDetail.id;
       history.replaceState(null, "", url);
-      if (transfer) window.mercatorCampaign.openDataset(transfer.range);
-      else $(returnFromMetrics ? "#post-detail-metrics" : "#post-detail-edit").focus();
+      $(returnFromMetrics ? "#post-detail-metrics" : "#post-detail-edit").focus();
     } else if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname + location.search);
     returnFromMetrics = false;
   });
@@ -1001,8 +999,8 @@ function wire() {
   }
   $("#compare-send").addEventListener("click", () => {
     if (!comparisonSelection || !state.editing) return;
-    comparisonTransfer = {post: state.editing, range: comparisonSelection};
-    $("#editor").close();
+    if (selectedDetail?.id !== state.editing.id) showPostDetail(state.editing, false, false);
+    window.mercatorCampaign.openDataset(comparisonSelection, $("#compare-analysis"));
   });
   $("#metric-form").addEventListener("submit", async event => {
     event.preventDefault();
