@@ -35,6 +35,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 - **Sugerir texto** pide hasta tres propuestas. Requiere el cliente HTTP opcional que usa la biblioteca compartida y un modelo de lenguaje que ya esté accesible.
 
 **Webs** (`/websites`)
+- En **Formularios** puedes ver pendientes o tratados, marcar un envío como tratado y volver a dejarlo pendiente. La clasificación conserva el contenido original del envío.
 - Publica una carpeta o un ZIP local en una dirección fija de bucle local, con un servidor Python incluido opcional. Al publicar, **Arrancar Mercator con el Hub** solicita al Hub que habilite el arranque de Mercator. Webs muestra si Mercator arranca con el Hub o bajo demanda, o si el arranque con el Hub está en pausa o sin confirmar. Mercator recupera las webs activas al arrancar.
 - Usa el mismo identificador para actualizar el paquete en su dirección actual. Puedes despublicar o deshacer el último cambio y conservar el buzón de formularios de la web.
 - Los agentes pueden declarar una ruta POST para el formulario de una web estática, cotejar un envío sintético con el buzón y deshacer la prueba. También pueden exportar la revisión actual como ZIP y comprobar su huella con el SHA-256 devuelto.

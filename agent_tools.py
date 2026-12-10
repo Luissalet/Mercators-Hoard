@@ -442,9 +442,15 @@ TOOLS.extend([
     {"name": "website_status", "description": "Read website URLs, serving state, revision and Hub startup state.\nOmit the slug to list all websites and available destination types.",
      "inputSchema": _schema({"slug": WEBSITE_SLUG}), "annotations": _ann(True), "run": lambda a: _website("status", a)},
     {"name": "website_submissions", "description": "Read private form submissions and their test flag. Lee los envíos del formulario.\n"
-                                                "Returns references, timestamps and fields, newest first.",
-     "inputSchema": _schema({"slug": WEBSITE_SLUG, "limit": INTEGER, "offset": INTEGER}, ["slug"]),
+                                                "Returns references, timestamps and fields, newest first. Filter by pending or handled.",
+     "inputSchema": _schema({"slug": WEBSITE_SLUG, "limit": INTEGER, "offset": INTEGER,
+                             "state": {"type": "string", "enum": ["pending", "handled"]}}, ["slug"]),
      "annotations": _ann(True), "run": lambda a: _website("submissions", a)},
+    {"name": "website_submission_review", "description": "Mark a web form submission handled or make it pending again.\n"
+                                                        "Use the source and reference returned by website_submissions.",
+     "inputSchema": _schema({"slug": WEBSITE_SLUG, "source": STRING, "reference": STRING, "handled": BOOLEAN},
+                            ["slug", "source", "reference", "handled"]),
+     "annotations": _ann(False, True), "run": lambda a: _website("submission_review", a)},
     {"name": "website_form_check",
      "description": "Test a live form and confirm its inbox entry. Prueba el formulario y comprueba el buzón.\n"
                     "Posts synthetic data declared in website.json and returns the verdict and an undo action.",

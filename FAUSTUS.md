@@ -22,3 +22,7 @@ En una publicación programada o publicada, «Relacionado» consulta la memoria 
 ## Cola de publicaciones
 
 `posts_queue` y `GET /api/posts/queue` devuelven los recuentos y las primeras diez fichas de cada grupo de la cola. Incluyen el estado de la programación y las direcciones de las publicaciones. Las fechas sin hora vencen al terminar ese día.
+
+## Formularios web
+
+`website_submissions` devuelve `source`, `reference` y `handled` para cada envío. El filtro `state` admite `pending` y `handled`. `website_submission_review`, o `POST /api/websites/submissions/review`, pone o quita el estado tratado con `slug`, `source`, `reference` y `handled`. Repetir el estado conserva el mismo resultado.

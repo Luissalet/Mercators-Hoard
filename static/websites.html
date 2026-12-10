@@ -70,6 +70,13 @@
           <h2 id="inbox-title" tabindex="-1"></h2>
           <button type="button" id="reload-inbox" data-text="refresh">Actualizar</button>
         </div>
+        <label><span data-text="submissionState">Estado del envío</span>
+          <select id="inbox-filter">
+            <option value="" data-text="allSubmissions">Todos</option>
+            <option value="pending" data-text="pendingSubmission">Pendientes</option>
+            <option value="handled" data-text="handledSubmission">Tratados</option>
+          </select>
+        </label>
         <p id="inbox-message" role="status"></p>
         <ul id="submissions" class="submissions"></ul>
         <button type="button" id="more-submissions" data-text="more" hidden>Ver más</button>

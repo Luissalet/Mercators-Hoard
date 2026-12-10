@@ -718,7 +718,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/websites":
                 self._json(200, website_publisher(DATA).status(query.get("slug")))
             elif path == "/api/websites/submissions":
-                result = website_publisher(DATA).submissions(query.get("slug", ""), int(query.get("limit", 25)), int(query.get("offset", 0)))
+                result = website_publisher(DATA).submissions(query.get("slug", ""), int(query.get("limit", 25)),
+                                                             int(query.get("offset", 0)), query.get("state", ""))
                 self._json(200, result)
             elif path == "/api/agent/tools":
                 import agent_tools
@@ -798,6 +799,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(*mercator_links.post_open(payload))
             return
         website_routes = {"/api/websites/publish": "website_publish",
+                          "/api/websites/submissions/review": "website_submission_review",
                           "/api/websites/unpublish": "website_unpublish",
                           "/api/websites/undo": "website_undo"}
         if path in website_routes:

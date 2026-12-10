@@ -44,6 +44,22 @@ class WebsitePublishingTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.addCleanup(self.publisher.close)
 
+    def test_inbox_review_is_reversible_and_keeps_the_original_fields(self):
+        site = self.publisher.publish("demo", str(self.site))["site"]
+        fields = {"message": "Synthetic submission"}
+        _, response = _post_form(site["url"], fields)
+        reference = response["reference"]
+        item = self.publisher.submissions("demo", state="pending")["submissions"][0]
+        self.assertEqual(item["reference"], reference)
+        for _ in range(2):
+            self.publisher.submission_review("demo", item["source"], reference, True)
+        self.assertEqual(self.publisher.submissions("demo", state="pending")["submissions"], [])
+        self.assertEqual(self.publisher.submissions("demo", state="handled")["submissions"], [
+            {**item, "handled": True},
+        ])
+        self.publisher.submission_review("demo", item["source"], reference, False)
+        self.assertEqual(self.publisher.submissions("demo", state="pending")["submissions"], [item])
+
     def test_publish_form_unpublish_and_undo_keep_the_address(self):
         published = self.publisher.publish("demo", str(self.site), title="Demo")
         url = published["site"]["url"]

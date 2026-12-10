@@ -35,6 +35,7 @@ Mercator brings project figures together in a local dashboard. It stores records
 - **Sugerir texto** requests up to three suggestions. It needs the optional HTTP client used by the shared library and a language model that is already reachable.
 
 **Websites** (`/websites`)
+- In **Form submissions**, filter pending or handled submissions, mark a submission as handled and make it pending again. The original form fields remain available.
 - Publishes a local folder or ZIP at a fixed loopback address, with an optional bundled Python server. When publishing, **Start Mercator with the Hub** asks the Hub to enable startup for Mercator. Websites shows whether Mercator starts with the Hub or on demand, or whether startup with the Hub is paused or unconfirmed. Mercator restores active sites on startup.
 - Use the same site identifier to update the package at its existing address. You can unpublish or undo the last change while retaining the site's form inbox.
 - Agents can declare a POST route for a static site's form, verify a synthetic submission against the inbox, and undo the test. They can also export the current publication revision as a ZIP and verify the ZIP against the returned SHA-256.

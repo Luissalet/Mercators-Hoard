@@ -482,7 +482,7 @@ class Publisher:
             views = [self._view(key, site, self._running(key)) for key, site in sites]
         return {"ok": True, "sites": views, "hub_startup": _hub_startup(), "destinations": list(DESTINATIONS)}
 
-    def submissions(self, slug, limit=25, offset=0):
+    def submissions(self, slug, limit=25, offset=0, state=""):
         self._validate_slug(slug)
         if (type(limit) is not int or type(offset) is not int or not 1 <= limit <= 100 or not 0 <= offset <= 2**31 - 1):
             raise PublicationError("invalid_pagination", "Use a limit from 1 to 100 and a non-negative offset.")
@@ -495,10 +495,40 @@ class Publisher:
                 db.row_factory = sqlite3.Row
                 sources = inbox_sources(db)
                 if sources:
-                    sql = " UNION ALL ".join(sources.values()) + " ORDER BY created_at DESC, reference DESC LIMIT ? OFFSET ?"
-                    items = [inbox_item(row) for row in db.execute(sql, (limit + 1, offset))]
+                    union = " UNION ALL ".join(f"SELECT '{source}' AS source, * FROM ({sql})"
+                                               for source, sql in sources.items())
+                    reviewed = db.execute("SELECT 1 FROM sqlite_schema WHERE name='submission_review'").fetchone()
+                    if reviewed:
+                        inbox = (f"SELECT entries.*, review.reference IS NOT NULL AS handled FROM ({union}) entries "
+                                 "LEFT JOIN submission_review review USING (source, reference)")
+                    else:
+                        inbox = f"SELECT *, 0 AS handled FROM ({union})"
+                    handled_state = {"pending": 0, "handled": 1}.get(state)
+                    rows = db.execute(f"""SELECT * FROM ({inbox}) WHERE (? IS NULL OR handled = ?)
+                        ORDER BY created_at DESC, reference DESC, source LIMIT ? OFFSET ?""",
+                        (handled_state, handled_state, limit + 1, offset))
+                    items = [{**inbox_item(row), "source": row["source"], "handled": bool(row["handled"])} for row in rows]
         return {"ok": True, "slug": slug, "submissions": items[:limit],
                 "next_offset": offset + limit if len(items) > limit else None}
+
+    def submission_review(self, slug, source, reference, handled):
+        self._validate_slug(slug)
+        with self._lock:
+            self._get(slug)
+        path = self._db(slug)
+        if not path.is_file():
+            raise PublicationError("unknown_submission", "The form submission is no longer available.")
+        with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db, db:
+            origin = inbox_sources(db).get(source)
+            if not origin or not db.execute(f"SELECT 1 FROM ({origin}) WHERE reference=?", (reference,)).fetchone():
+                raise PublicationError("unknown_submission", "The form submission is no longer available.")
+            db.execute("""CREATE TABLE IF NOT EXISTS submission_review (
+                source TEXT NOT NULL, reference TEXT NOT NULL, PRIMARY KEY (source, reference))""")
+            if handled:
+                db.execute("INSERT OR IGNORE INTO submission_review VALUES (?, ?)", (source, reference))
+            else:
+                db.execute("DELETE FROM submission_review WHERE source=? AND reference=?", (source, reference))
+        return {"ok": True, "slug": slug, "source": source, "reference": reference, "handled": bool(handled)}
 
     def form_check(self, url):
         try:

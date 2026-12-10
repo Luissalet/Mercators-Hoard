@@ -18,6 +18,9 @@ const dictionary = {
     hubUnavailable: "El Hub no ha confirmado el arranque de Mercator.",
     empty: "Las webs que publiques aparecerán aquí.", stop: "Despublicar", undo: "Deshacer",
     inbox: "Formularios", more: "Ver más", noSubmissions: "Todavía no hay envíos.", testSubmission: "Envío de prueba",
+    submissionState: "Estado del envío", allSubmissions: "Todos", pendingSubmission: "Pendientes", handledSubmission: "Tratados",
+    markHandled: "Marcar como tratado", markPending: "Volver a pendiente", filteredInboxEmpty: "No hay envíos con este estado.",
+    unknown_submission: "Este envío ya no está.",
     busy: "Guardando…", publishedNotice: "Web publicada.", unpublishedNotice: "Web despublicada. Puedes deshacer el cambio.",
     restoredNotice: "Cambio deshecho.", readFailed: "No se han podido leer los datos. Pulsa Actualizar para reintentar.",
     internal: "No se ha podido completar la operación. Comprueba el estado y vuelve a intentarlo.",
@@ -51,6 +54,9 @@ const dictionary = {
     hubUnavailable: "The Hub has not confirmed Mercator startup.",
     empty: "Your published websites appear here.", stop: "Unpublish", undo: "Undo",
     inbox: "Form submissions", more: "Show more", noSubmissions: "There are no submissions yet.", testSubmission: "Test submission",
+    submissionState: "Submission status", allSubmissions: "All", pendingSubmission: "Pending", handledSubmission: "Handled",
+    markHandled: "Mark as handled", markPending: "Make pending again", filteredInboxEmpty: "No submissions in this state.",
+    unknown_submission: "This submission is no longer available.",
     busy: "Saving…", publishedNotice: "Website published.", unpublishedNotice: "Website unpublished. You can undo this change.",
     restoredNotice: "Change undone.", readFailed: "Could not load the data. Select Refresh to retry.",
     internal: "Could not complete the operation. Check the state and try again.",
@@ -218,12 +224,26 @@ function renderInbox() {
     const heading = element("div", "", "site-heading");
     heading.append(element("strong", record.reference), element("span", record.created_at + " UTC", "website-muted"));
     if (record.test) heading.append(element("span", words("testSubmission"), "site-state"));
+    if (record.handled) heading.append(element("span", words("handledSubmission"), "site-state"));
     const fields = element("dl");
     Object.entries(record.fields).forEach(([key, value]) => {
       const shown = record.test && typeof value === "string" ? value.replace(/ \[mercator-test:[a-f0-9]{32}\]$/, "") : value;
       fields.append(element("dt", Object.hasOwn(dictionary.en, key) ? words(key) : key), element("dd", shown));
     });
-    row.append(heading, fields);
+    const review = action(record.handled ? "markPending" : "markHandled", async () => {
+      const current = selection;
+      review.disabled = true;
+      try {
+        await api("/submissions/review", {slug: current.slug, source: record.source,
+          reference: record.reference, handled: !record.handled});
+        if (selection === current) await loadInbox();
+      } catch (error) {
+        if (selection === current) $("inbox-message").textContent = words(error.message === "unknown_submission" ? error.message : "internal");
+      } finally {
+        review.disabled = false;
+      }
+    });
+    row.append(heading, fields, review);
     return row;
   }));
 }
@@ -236,13 +256,14 @@ async function loadInbox(more = false) {
   message.textContent = words("loading");
   extra.disabled = true;
   try {
-    const query = new URLSearchParams({slug: selection.slug, offset: more ? receiptOffset : 0});
+    const state = $("inbox-filter").value;
+    const query = new URLSearchParams({slug: selection.slug, offset: more ? receiptOffset : 0, state});
     const result = await api("/submissions?" + query);
     if (request !== receiptRequest) return;
     receiptOffset = result.next_offset;
     receiptItems = more ? receiptItems.concat(result.submissions) : result.submissions;
     renderInbox();
-    message.textContent = receiptItems.length ? "" : words("noSubmissions");
+    message.textContent = receiptItems.length ? "" : words(state ? "filteredInboxEmpty" : "noSubmissions");
     extra.hidden = receiptOffset === null;
   } catch {
     if (request === receiptRequest) message.textContent = words("readFailed");
@@ -254,6 +275,7 @@ async function loadInbox(more = false) {
 function openInbox(site) {
   selection = site;
   receiptItems = [];
+  $("inbox-filter").value = "";
   $("more-submissions").hidden = true;
   renderInbox();
   $("inbox").hidden = false;
@@ -277,6 +299,7 @@ language.addEventListener("change", () => {
   if (selection && !receiptItems.length) loadInbox();
 });
 $("reload").addEventListener("click", refresh);
+$("inbox-filter").addEventListener("change", () => void loadInbox());
 $("reload-inbox").addEventListener("click", () => loadInbox());
 $("more-submissions").addEventListener("click", () => loadInbox(true));
 $("publish").addEventListener("submit", event => {
