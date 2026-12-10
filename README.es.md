@@ -27,6 +27,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 **Publicación** (`/publicacion`)
 - Los borradores recibidos de otras aplicaciones conservan el material y su revisión creativa. En **Origen y revisiones** puedes abrir ambos y seguir editando el texto en Mercator.
 - Vincula las revisiones con su fecha de inicio. **Abrir métricas** lleva a la gráfica y la comparación indica qué revisión estaba vigente en cada lectura.
+- Los hallazgos que llegan de otras aplicaciones conservan el periodo, la gráfica, la figura y la revisión exacta de las filas. Cada hallazgo tiene una dirección directa dentro de la publicación.
 - **Cola de publicaciones** reúne las programadas atrasadas, las próximas de siete días y las ideas y borradores sin programar. Muestra los recuentos y permite abrir cada ficha directamente.
 - **Guardar en la memoria central** comparte la ficha de una publicación programada o publicada con título, estado, plataforma, fechas y dirección de origen. El resultado distingue el guardado del envío pendiente.
 - En **Desde un medio** puedes buscar material de otras aplicaciones en la memoria central, abrir el origen y usar el resultado para crear o recuperar su publicación.

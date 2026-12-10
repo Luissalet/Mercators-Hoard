@@ -124,7 +124,37 @@ def details(conn, post_id):
     source = conn.execute("""SELECT context FROM campaign_deliveries
         WHERE post_id=? AND operation='campaign_draft_from_asset' ORDER BY rowid LIMIT 1""", (post["id"],)).fetchone()
     return {"post": post_address(post), "source": json.loads(source["context"]) if source else None,
-            "revisions": revisions_for(conn, post)}
+            "revisions": revisions_for(conn, post), "findings": findings_for(conn, post["id"])}
+
+
+def findings_for(conn, post_id):
+    rows = conn.execute("""SELECT response FROM campaign_deliveries
+        WHERE post_id=? AND operation='attach_finding' ORDER BY rowid DESC""", (post_id,))
+    return [json.loads(row["response"])["details"] for row in rows]
+
+
+def attach_finding(conn, args):
+    operation = "attach_finding"
+    request_id = args["request_id"]
+    digest = fingerprint(args)
+    previous = replay(conn, operation, request_id, digest)
+    if previous is not None:
+        return previous
+
+    payload = args["payload"]
+    target = fam_open.parse(payload["target"]["uri"])
+    if target is None or (target["app"], target["kind"]) != ("mercator", "post"):
+        return failure(request_id, "missing_publication")
+    try:
+        post = publishing.get_post(conn, target["id"], metrics=False)
+    except ValueError:
+        return failure(request_id, "missing_publication")
+    attach_id = fingerprint(request_id)[:24]
+    ref = post_address(post, locator="finding:" + attach_id)
+    details = {**payload, "id": attach_id, "origin": args["origin"]}
+    context = {key: args[key] for key in CONTEXT_KEYS}
+    response = {"status": "done", "request_id": request_id, "result": ref, "outputs": [ref], "details": details}
+    return remember(conn, operation, post["id"], digest, context, response)
 
 
 def revisions_for(conn, post):

@@ -6,6 +6,8 @@
 
 `post_campaign_revision_save` vincula la pieza desde `effective_at`. `post_metrics_compare` devuelve `before_creative` y `after_creative` según la fecha real de cada lectura. El localizador `metrics` de la publicación abre su gráfica.
 
+`attach_finding` recibe un encargo v1 con `target`, `chart`, `figure`, `rows` y `period`. Devuelve la publicación con un localizador `finding:{id}` que lleva al hallazgo. La ficha conserva la revisión y el localizador de las filas.
+
 Mercator sirve sus herramientas nativas en `GET /api/agent/tools` y admite llamadas mediante la API de agente o el puente MCP `python mcp_server.py`. El manifiesto `faustus-plugin.json` describe el contrato con la familia.
 
 ## Analítica web

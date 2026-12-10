@@ -7,6 +7,7 @@
   const status = document.querySelector("#campaign-status");
   const revisionForm = document.querySelector("#campaign-revision-form");
   const revisionStatus = document.querySelector("#campaign-revision-status");
+  const findings = document.querySelector("#campaign-findings");
   const english = family.language === "en";
   const local = (spanish, englishText) => english ? englishText : spanish;
   let generation = 0;
@@ -49,6 +50,30 @@
       output.append(row);
     }
     family.enhance(output, {describe: false});
+    renderFindings(data.findings);
+  }
+
+  function renderFindings(items) {
+    findings.replaceChildren();
+    findings.hidden = !items.length;
+    if (!items.length) return;
+    const title = local("Hallazgos de campaña", "Campaign findings");
+    findings.setAttribute("aria-label", title);
+    findings.append(node("h4", title));
+    for (const item of items) {
+      const finding = node("article"), links = node("div");
+      finding.className = "campaign-finding";
+      finding.dataset.finding = item.id;
+      const from = new Date(item.period.from).toLocaleString(family.language);
+      const until = new Date(item.period.until).toLocaleString(family.language);
+      links.className = "campaign-finding-links";
+      links.append(link(item.chart, local("Abrir gráfica", "Open chart")),
+        link(item.figure.file, local("Abrir figura", "Open figure")),
+        link(item.rows, local("Abrir filas · revisión ", "Open rows · revision ") + item.rows.revision));
+      finding.append(node("h4", from + " – " + until), links);
+      findings.append(finding);
+    }
+    family.enhance(findings, {describe: false});
   }
 
   function clear() {
@@ -60,6 +85,8 @@
     revisionForm.reset();
     revisionForm.querySelector("button").disabled = false;
     revisionStatus.textContent = "";
+    findings.replaceChildren();
+    findings.hidden = true;
     document.querySelector("#campaign-revision").open = false;
   }
 
@@ -76,6 +103,12 @@
       if (ticket !== generation) return;
       status.textContent = "";
       render(data);
+      const id = new URLSearchParams(location.search).get("finding");
+      if (id) {
+        const target = [...findings.querySelectorAll("[data-finding]")].find(row => row.dataset.finding === id);
+        if (target) family.arrive(target, local("Hallazgo de campaña", "Campaign finding"));
+        else status.textContent = local("Este hallazgo ya no está.", "This finding is no longer available.");
+      }
     } catch {
       if (ticket !== generation) return;
       const retry = node("button", local("Reintentar", "Retry"));

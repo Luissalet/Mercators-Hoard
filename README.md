@@ -27,6 +27,7 @@ Mercator brings project figures together in a local dashboard. It stores records
 **Publication** (`/publicacion`)
 - Drafts received from other applications keep their asset and creative revision. **Source and revisions** links to both, and the draft text stays editable in Mercator.
 - Link creative revisions with an effective date. **Open metrics** jumps to the chart, and the comparison links to the revision in effect for each reading.
+- Findings received from other applications keep their period, chart, figure and exact row revision. Each finding has a direct address within the publication.
 - The **Publishing queue** shows overdue scheduled posts, upcoming posts for the next seven days, and ideas and drafts pending scheduling. It shows counts and opens each post directly.
 - **Save to central memory** shares a scheduled or published post card with its title, status, platform, dates and original address. The result indicates whether the card was saved or is awaiting delivery.
 - In **From source material**, search central memory for items in other apps, open their origins and use a result to create or recover its publication.

@@ -62,3 +62,20 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual((compared["before_creative"]["creative"]["revision"], compared["after_creative"]["creative"]["revision"]),
                          ("r1", "r2"))
         self.assertEqual(compared["metrics"]["views"]["delta"], 6)
+
+    def test_findings_keep_the_return_address_period_and_row_revision(self):
+        call = agent_tools.call_tool
+        args = self.request()
+        post = call("campaign_draft_from_asset", args)["result"]
+        rows = {"uri": "hoard://analysis/dataset/demo", "revision": "r17", "locator": "rows:1-4"}
+        figure = args["payload"]["asset"]
+        args.update(request_id="finding-example", payload={
+            "target": post, "chart": {"uri": "hoard://analysis/chart/demo", "revision": "r2"},
+            "figure": figure, "rows": rows, "period": {"from": "2026-01-03T00:00:00+00:00", "until": "2026-01-08T00:00:00+00:00"},
+        })
+        result = call("attach_finding", args)
+        self.assertEqual(call("attach_finding", args), result)
+        self.assertEqual(result["details"]["rows"], rows)
+        self.assertEqual(result["result"]["locator"], "finding:" + result["details"]["id"])
+        details = call("post_campaign_get", {"post_id": int(post["uri"].rsplit("/", 1)[-1])})
+        self.assertEqual(details["findings"], [result["details"]])

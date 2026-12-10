@@ -408,7 +408,13 @@ function closePostDetail() {
   $("#post-detail").hidden = true;
   $("#post-related").removeAttribute("uri");
   $("#post-related-status").hidden = true;
-  if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname + location.search);
+  if (location.hash.startsWith("#post-")) {
+    const url = new URL(location.href);
+    url.searchParams.delete("finding");
+    if (url.searchParams.get("view") === "metrics") url.searchParams.delete("view");
+    url.hash = "";
+    history.replaceState(null, "", url);
+  }
   $('[data-view][aria-selected="true"]').focus();
 }
 
@@ -947,7 +953,10 @@ function wire() {
 }
 
 function openPostDetail(id) {
-  history.replaceState(null, "", "#post-" + id);
+  const url = new URL(location.href);
+  url.searchParams.delete("finding");
+  url.hash = "post-" + id;
+  history.replaceState(null, "", url);
   void openFromHash(false);
 }
 

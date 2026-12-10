@@ -148,3 +148,6 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .campaign-form label{display:grid;min-width:0;gap:.3rem}
 .campaign-form input{width:100%;min-width:0}
 .post-campaign summary{padding-block:.45rem;cursor:pointer}
+.campaign-finding{border-top:1px solid var(--line);margin-top:.75rem;padding-block:.65rem}
+.campaign-finding h4{margin:0 0 .4rem}
+.campaign-finding-links{display:flex;flex-wrap:wrap;gap:.45rem .8rem}

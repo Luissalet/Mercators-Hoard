@@ -172,6 +172,13 @@ def post_campaign_revision_save(args: dict) -> dict:
     return result
 
 
+def attach_finding(args: dict) -> dict:
+    result = _store(lambda c: campaign.attach_finding(c, args))
+    if result["status"] == "done":
+        mercator_family.link_ref(result["result"]["uri"], result["details"]["chart"]["uri"], "related")
+    return result
+
+
 def sales_batch_get(args: dict) -> dict:
     import mercator
     return mercator.sales_batch(args.get("batch"))
@@ -571,6 +578,13 @@ TOOLS.extend([
      "inputSchema": _schema({"post_id": INTEGER, "creative": campaign.REF_SCHEMA, "asset": campaign.ASSET_SCHEMA,
                              "effective_at": STRING}, ["post_id", "creative", "effective_at"]),
      "annotations": _ann(False, True), "run": post_campaign_revision_save},
+    {"name": "attach_finding", "description": "Attach a chart and the underlying data to a publication for a period.\n"
+     "Conserva el gráfico, la figura, las filas y su corte temporal. Devuelve la ficha del hallazgo.",
+     "inputSchema": _schema({**campaign.CONTEXT_SCHEMA, "payload": _schema(
+         {"target": campaign.REF_SCHEMA, "chart": campaign.REF_SCHEMA, "figure": campaign.ASSET_SCHEMA,
+          "rows": campaign.REF_SCHEMA, "period": _schema({"from": STRING, "until": STRING}, ["from", "until"])},
+         ["target", "chart", "figure", "rows", "period"])}, [*campaign.CONTEXT_KEYS, "payload"]),
+     "annotations": _ann(False, True), "run": attach_finding},
 ])
 
 TOOLS_BY_NAME = {t["name"]: t for t in TOOLS}
