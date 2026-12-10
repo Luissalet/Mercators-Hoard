@@ -14,3 +14,7 @@ La sección **Analítica web → Ver consultas guardadas** muestra la misma comp
 El manifiesto declara direcciones para fichas de publicaciones, webs, lotes de ventas, empresas y oportunidades. `post_get`, `sales_batch_get` y `crm_get` devuelven sus referencias. El acceso desde la agenda familiar abre la oportunidad que generó el seguimiento.
 
 En una publicación programada o publicada, «Relacionado» consulta la memoria central con el título guardado. `MERCATOR_KNOWLEDGE_BACKEND=shadow` añade una comprobación en segundo plano en `post_get` y en la ficha de lectura. El resultado se consulta en `/api/health`.
+
+## Seguimientos comerciales
+
+`crm_summary` y `GET /api/crm/summary` añaden `followups` con los vencidos, los de hoy, los próximos siete días y los que aún no tienen fecha. Cada grupo devuelve su recuento y las diez primeras oportunidades abiertas tras aplicar los filtros. `crm_patch` cambia `due_on` de una oportunidad existente.

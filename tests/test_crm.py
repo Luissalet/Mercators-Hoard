@@ -138,6 +138,21 @@ class CRMTests(unittest.TestCase):
         mercator.close_databases()
         self.assertEqual(agent_tools.call_tool('crm_get', {'kind':'deal','id':deal['id']})['title'], 'Asistente')
 
+    def test_summary_groups_open_followups_for_the_selected_scope(self):
+        from datetime import timedelta
+
+        today = date.today()
+        cases = [('Overdue', -1), ('Today', 0), ('Soon', 7), ('Later', 8)]
+        for title, offset in cases:
+            self.deal(title=title, due_on=(today + timedelta(days=offset)).isoformat())
+        self.deal(title='Undated')
+        self.deal(title='Closed', stage='won', due_on=today.isoformat())
+        self.deal(title='Other project', project='Other', due_on=today.isoformat())
+        groups = agent_tools.call_tool('crm_summary', {'project': 'IA'})['followups']
+        self.assertEqual([groups[key]['items'][0]['title'] for key in ('overdue', 'today', 'upcoming', 'undated')],
+                         ['Overdue', 'Today', 'Soon', 'Undated'])
+        self.assertTrue(all(groups[key]['count'] == 1 for key in ('overdue', 'today', 'upcoming', 'undated')))
+
     def test_migration_preserves_previous_sales_and_publications(self):
         from hoard_link.sqlkit import Database
         import publishing

@@ -70,13 +70,49 @@
     for(const row of listing.companies){const button=node('button',row.name);button.type='button';button.onclick=()=>void work(()=>edit('company',row.id));companies.append(button);}
     if(listing.company_total>listing.companies.length)companies.append(node('p',`Se muestran ${listing.companies.length} de ${listing.company_total} empresas. Usa los filtros o la paginación.`));
     const summary=$('#crm-summary');summary.replaceChildren(node('p',stats.note));
+    if (stats.followups) showFollowups(stats.followups);
     for(const [currency, values] of Object.entries(stats.currencies)){const line=node('p');line.append(node('strong',currency+' · '),node('span',`Abierto ${values.open} · Ponderado ${values.weighted} · Ganado ${values.won}`));summary.append(line);}
     lock(busy);
   }
   function clearListing(text) {
     total=0;$('#crm-count').textContent=text;$('#crm-page').textContent='';
     $('#crm-deals').replaceChildren();$('#crm-summary').replaceChildren();$('#crm-companies').replaceChildren();
+    $('#crm-followup-groups').replaceChildren();
     $('#crm-prev').disabled=true;$('#crm-next').disabled=true;
+  }
+  function showFollowups(followups) {
+    const english = family?.language === 'en';
+    const words = english
+      ? {title: 'Follow-ups', overdue: 'Overdue', today: 'Today', upcoming: 'Next seven days', undated: 'No date',
+        empty: 'No open follow-ups for these filters.', more: 'Showing the first 10. Filter to see the rest.'}
+      : {title: 'Seguimientos', overdue: 'Vencidos', today: 'Hoy', upcoming: 'Próximos siete días', undated: 'Sin fecha',
+        empty: 'No hay seguimientos abiertos con estos filtros.', more: 'Se muestran los 10 primeros. Filtra para ver el resto.'};
+    $('#crm-followups').lang = english ? 'en' : 'es';
+    $('#crm-followups-title').textContent = words.title;
+    const target = $('#crm-followup-groups');
+    target.replaceChildren();
+    for (const key of ['overdue', 'today', 'upcoming', 'undated']) {
+      const {count, items} = followups[key];
+      if (!count) continue;
+      const group = node('details'), list = node('ul');
+      group.open = key === 'overdue' || key === 'today';
+      group.append(node('summary', words[key] + ' (' + count + ')'));
+      for (const row of items) {
+        const item = node('li'), open = node('button', row.title);
+        open.type = 'button';
+        open.onclick = () => void work(async () => {
+          await edit('deal', row.id);
+          editor.querySelector('[name="due_on"]').focus();
+        });
+        const details = [row.company_name, row.next_action, row.due_on].filter(Boolean).join(' · ');
+        item.append(open, node('small', details));
+        list.append(item);
+      }
+      group.append(list);
+      if (count > items.length) group.append(node('p', words.more));
+      target.append(group);
+    }
+    if (!target.childElementCount) target.append(node('p', words.empty));
   }
   function companyScope(company) {
     filters.elements.company_id.value=company?.id||'';

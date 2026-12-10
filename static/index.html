@@ -53,6 +53,10 @@
         </div>
         <div class="crm-actions"><button id="crm-new-company" type="button">Añadir empresa</button><button id="crm-new-deal" type="button">Añadir oportunidad</button><button id="crm-export-json" type="button">Exportar JSON</button><button id="crm-export-csv" type="button">Exportar CSV</button></div>
         <p id="crm-message" role="status" aria-live="polite"></p>
+        <section id="crm-followups" class="crm-followups" aria-labelledby="crm-followups-title">
+          <h3 id="crm-followups-title">Seguimientos</h3>
+          <div id="crm-followup-groups" aria-live="polite"></div>
+        </section>
         <div id="crm-summary" class="crm-summary"></div>
         <div class="table-wrap" role="region" tabindex="0" aria-labelledby="crm-count"><table class="crm-table"><caption id="crm-count">Oportunidades</caption><thead><tr><th>Oportunidad / empresa</th><th>Proyecto</th><th>Etapa</th><th>Importe estimado</th><th>Próxima acción</th></tr></thead><tbody id="crm-deals"></tbody></table></div>
         <div class="crm-actions"><button id="crm-prev" type="button">Anterior</button><span id="crm-page"></span><button id="crm-next" type="button">Siguiente</button></div>

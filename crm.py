@@ -10,10 +10,11 @@ import io
 import json
 import re
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 STAGES = ('lead', 'qualified', 'proposal', 'negotiation', 'won', 'lost', 'archived')
+CLOSED_STAGES = ('won', 'lost', 'archived')
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS crm_companies (
  id TEXT PRIMARY KEY, revision INTEGER NOT NULL, body TEXT NOT NULL,
@@ -223,13 +224,30 @@ def listing(conn, args):
             'company_total': len(companies), 'deal_total': len(deals), 'limit': limit, 'offset': offset, 'stages': list(STAGES)}
 
 
+def followups(deals, today):
+    day, next_week = today.isoformat(), (today + timedelta(days=7)).isoformat()
+    groups = {key: {'count': 0, 'items': []} for key in ('overdue', 'today', 'upcoming', 'undated')}
+    for deal in sorted(deals, key=lambda deal: deal.get('due_on') or ''):
+        if deal['stage'] in CLOSED_STAGES:
+            continue
+        due = deal.get('due_on') or ''
+        if due > next_week:
+            continue
+        key = 'undated' if not due else 'overdue' if due < day else 'today' if due == day else 'upcoming'
+        group = groups[key]
+        group['count'] += 1
+        if len(group['items']) < 10:
+            group['items'].append({key: deal[key] for key in ('id', 'ref', 'title', 'company_name', 'due_on', 'next_action')})
+    return {'date': day, **groups}
+
+
 def summary(conn, args):
     companies, deals = records(conn, args)
     currencies = {}
     for deal in deals:
         totals = currencies.setdefault(deal['currency'], {'open': Decimal(0), 'weighted': Decimal(0), 'won': Decimal(0)})
         value = Decimal(deal['amount'])
-        if deal['stage'] not in ('won', 'lost', 'archived'):
+        if deal['stage'] not in CLOSED_STAGES:
             totals['open'] += value
             totals['weighted'] += value * Decimal(deal['probability']) / 100
         elif deal['stage'] == 'won':
@@ -237,6 +255,7 @@ def summary(conn, args):
     return {'company_count': len(companies), 'deal_count': len(deals),
             'stages': {stage: sum(d['stage'] == stage for d in deals) for stage in STAGES},
             'currencies': {c: {k: str(v.quantize(Decimal('.01'), rounding=ROUND_HALF_UP)) for k, v in values.items()} for c, values in currencies.items()},
+            'followups': followups(deals, date.today()),
             'note': 'Importes estimados; ganado no equivale a cobrado. Probabilidades introducidas por el propietario.'}
 
 
@@ -263,5 +282,5 @@ def agenda_items(conn, date_from, date_to, base_url):
     return [{'id': 'mercator:followup:' + d['id'], 'title': d['next_action'] or d['title'], 'start': d['due_on'],
              'url': f"{base_url}/?crm=deal-{d['id']}#crm", 'detail': d['company_name'] + ' · ' + d['project'],
              'kind': 'followup', 'sphere': 'work'}
-            for d in deals if d['stage'] not in ('won', 'lost', 'archived') and d['due_on'] and
+            for d in deals if d['stage'] not in CLOSED_STAGES and d['due_on'] and
             (not date_from or date.fromisoformat(d['due_on']) >= date_from) and (not date_to or date.fromisoformat(d['due_on']) <= date_to)]

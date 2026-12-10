@@ -386,7 +386,7 @@ TOOLS.extend([
      "inputSchema": _schema({"kind": {"type": "string", "enum": ["company", "deal"]}, "id": STRING}, ["kind", "id"]), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.get(c, a['kind'], a['id']), write=False)},
     {"name": "crm_activity_add", "description": "Anotar una interacción comercial real con fuente opcional y fecha (write).\nrequest_id evita duplicar reintentos; no envía mensajes.",
      "inputSchema": _schema({"deal_id": STRING, "note": STRING, "source_ref": STRING, "observed_at": STRING, "request_id": STRING}, ["deal_id", "note", "request_id"]), "annotations": _ann(False, True), "run": lambda a: _store(lambda c: crm.activity_add(c, a))},
-    {"name": "crm_summary", "description": "Resumen comercial por etapa y moneda. Read-only.\nPipeline abierto y ponderado por probabilidad declarada; ganado separado de ingresos cobrados.",
+    {"name": "crm_summary", "description": "Resumen comercial por etapa, moneda y seguimientos abiertos. Read-only.\nIncluye seguimientos vencidos, de hoy, de los próximos siete días y sin fecha. Ganado separado de ingresos cobrados.",
      "inputSchema": _schema(CRM_FILTERS), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.summary(c, a), write=False)},
     {"name": "crm_export", "description": "Exportar CRM filtrado como JSON y CSV con referencias, actividades, fecha y resumen. Read-only.\nEl resultado MCP puede truncarse; para exportación completa usar la interfaz local.",
      "inputSchema": _schema(CRM_FILTERS), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.export(c, a), write=False)},

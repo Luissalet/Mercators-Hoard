@@ -8,6 +8,12 @@
 #crm button{cursor:pointer}#crm button:hover{background:var(--hoard-elevated);border-color:var(--hoard-border-hover)}
 #crm button:disabled{opacity:.55;cursor:default}#crm :focus-visible{outline:2px solid var(--mint);outline-offset:3px}
 .crm-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin-block:1rem}
+.crm-followups{border-block-start:1px solid var(--line);margin-block:1rem;padding-block-start:.8rem}
+.crm-followups h3{margin:0 0 .45rem}
+.crm-followups summary{cursor:pointer;padding:.55rem 0}
+.crm-followups ul{list-style:none;padding:0;margin:.25rem 0 .75rem;display:grid;gap:.5rem}
+.crm-followups li{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .75rem;overflow-wrap:anywhere}
+.crm-followups small,.crm-followups p{color:var(--quiet)}
 .crm-summary{border-block:1px solid var(--line);padding-block:1rem;margin-block:1.5rem;color:var(--quiet);font-variant-numeric:tabular-nums}
 .crm-summary p{margin:.4rem 0;max-width:75ch}.crm-summary strong{color:var(--bright)}
 .crm-table{min-width:700px}.crm-table th,.crm-table td{text-align:left;vertical-align:top}.crm-table td:nth-child(4){white-space:nowrap;font-variant-numeric:tabular-nums}.crm-table small{display:block;color:var(--quiet);margin-block-start:.35rem;max-width:32ch;overflow-wrap:anywhere}.crm-table button{text-align:left}
