@@ -137,3 +137,6 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .post-queue-items ul{list-style:none;padding:0;display:grid;gap:.45rem}
 .post-queue-items li{display:flex;flex-wrap:wrap;gap:.25rem .5rem;align-items:center;overflow-wrap:anywhere}
 .post-queue-items small{color:var(--quiet)}
+.media-source-results{padding:0;list-style:none;display:grid;gap:.45rem}
+.media-source-results:empty{display:none}
+.media-source-results li{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;overflow-wrap:anywhere}

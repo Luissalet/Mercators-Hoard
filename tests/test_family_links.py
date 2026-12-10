@@ -180,6 +180,14 @@ class RelatedTests(Base):
         self.assertEqual(body["apps"][0]["name"], "Vulcan's Hoard")
         self.assertFalse(body["apps"][0].get("icon"))
 
+    def test_media_sources_returns_openable_items_from_other_apps(self):
+        examples = {"hits": [hit("hoard://asset-app/file/sample", "Example asset"),
+                            hit("hoard://mercator/post/30", "Own post")]}
+        with patch.object(mercator_links.fam_know, "recall", return_value={"ok": True, "result": examples}) as recall:
+            answer = agent_tools.call_tool("post_media_sources", {"q": "Example asset"})
+        self.assertEqual([item["uri"] for item in answer["items"]], ["hoard://asset-app/file/sample"])
+        self.assertEqual(recall.call_args.kwargs["scope"], {"sphere": "work"})
+
     def test_a_long_title_is_cut(self):
         post = self.new_post(platform="other", title="T" * 290)
         self.get_json(f"/api/family/related?uri=hoard://mercator/post/{post['id']}")

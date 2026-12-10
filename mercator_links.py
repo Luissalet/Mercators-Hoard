@@ -120,6 +120,16 @@ def publish_post_card(post: dict) -> dict:
     return {"ok": False, "queued": bool(answer.get("queued")), "ref": uri, "error": answer.get("error")}
 
 
+def find_media_sources(query: str) -> dict:
+    if not query.strip():
+        return {"ok": True, "items": []}
+    answer = fam_know.recall(query, scope=SCOPE, limit=24, timeout_s=6)
+    if not answer.get("ok"):
+        return {"ok": False, "items": [], "error": answer.get("error")}
+    hits = (answer.get("result") or {}).get("hits") or []
+    return {"ok": True, "items": fam_related.select(hits, exclude=(APP,), scope=fam_related.normalize_scope(SCOPE), limit=8)}
+
+
 def observe_post(post: dict) -> None:
     """Compare the local read with a central card by URI, without delaying the caller."""
     global _shadow_busy

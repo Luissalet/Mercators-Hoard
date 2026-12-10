@@ -8,6 +8,7 @@ let detailVersion = 0;
 let selectedDetail = null;
 let relatedTimer = 0;
 let queueVersion = 0;
+let mediaSearchVersion = 0;
 let formBaseline = {};
 let editorVersion = 0;
 let comparisonPost = null;
@@ -467,6 +468,58 @@ function invalidateMediaPost() {
   $("#media-post-form button").disabled = false;
 }
 
+function wireMediaSearch() {
+  const form = $("#media-search"), button = $("#media-search-button"), output = $("#media-search-results");
+  const message = $("#media-search-status"), family = window.mercatorFamilyView;
+  const words = family.language === "en"
+    ? {label: "Search central memory for source material", search: "Search", loading: "Looking in the other apps…",
+      failed: "The central memory could not answer. Try again.", empty: "No matching items.", use: "Use for publication"}
+    : {label: "Buscar material en la memoria central", search: "Buscar", loading: "Buscando en las otras aplicaciones…",
+      failed: "La memoria central no ha podido contestar. Reintenta.", empty: "No hay resultados.", use: "Usar para publicación"};
+  form.lang = message.lang = output.lang = family.language;
+  $("#media-search-label").textContent = words.label;
+  button.textContent = words.search;
+  form.addEventListener("input", () => {
+    ++mediaSearchVersion;
+    output.replaceChildren();
+    message.textContent = "";
+    button.disabled = false;
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const ticket = ++mediaSearchVersion;
+    const query = form.elements.q.value.trim();
+    output.replaceChildren();
+    message.textContent = words.loading;
+    button.disabled = true;
+    try {
+      const answer = await api("/api/posts/media-sources?" + new URLSearchParams({q: query}));
+      if (ticket !== mediaSearchVersion) return;
+      for (const item of answer.items) {
+        const row = el("li"), link = el("a", "", item.title || item.uri), use = el("button", "ghost", words.use);
+        link.href = item.uri;
+        link.dataset.hoardUri = item.uri;
+        if (item.locator) link.dataset.hoardLocator = item.locator;
+        use.type = "button";
+        use.onclick = () => {
+          const draft = $("#media-post-form");
+          draft.elements.media_ref.value = item.uri;
+          draft.elements.title.value = (item.title || item.uri).slice(0, 300);
+          draft.requestSubmit();
+        };
+        row.append(link, use);
+        output.append(row);
+      }
+      family.enhance(output, {describe: false});
+      message.textContent = answer.items.length ? "" : words.empty;
+    } catch {
+      if (ticket === mediaSearchVersion) message.textContent = words.failed;
+    } finally {
+      if (ticket === mediaSearchVersion) button.disabled = false;
+    }
+  });
+}
+
 async function prepareMediaPost(event) {
   event.preventDefault();
   invalidateMediaPost();
@@ -740,6 +793,7 @@ async function exportCalendar() {
 }
 
 function wire() {
+  wireMediaSearch();
   const queue = $("#post-queue"), english = window.mercatorFamilyView?.language === "en";
   queue.lang = english ? "en" : "es";
   if (english) $("#post-queue-title").textContent = "Publishing queue";

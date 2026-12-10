@@ -17,6 +17,8 @@ En una publicación programada o publicada, «Relacionado» consulta la memoria 
 
 `post_share_card`, o `POST /api/posts/share-card`, escribe la ficha de una publicación programada o publicada en el servicio de conocimiento. La respuesta devuelve la referencia de Mercator y, si el servicio pide reintentar, el estado `queued`. Cada versión de la ficha usa una clave estable. Los campos enviados son título, estado, plataforma, fechas y dirección.
 
+`post_media_sources`, o `GET /api/posts/media-sources?q=…`, busca material en el ámbito de trabajo de la memoria central. Los resultados incluyen sus direcciones de familia. `post_draft_from_media` usa esa dirección para crear o recuperar la publicación asociada.
+
 ## Seguimientos comerciales
 
 `crm_summary` y `GET /api/crm/summary` añaden `followups` con los vencidos, los de hoy, los próximos siete días y los que aún no tienen fecha. Cada grupo devuelve su recuento y las diez primeras oportunidades abiertas tras aplicar los filtros. `crm_patch` cambia `due_on` de una oportunidad existente.

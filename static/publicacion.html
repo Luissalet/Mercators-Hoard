@@ -33,6 +33,12 @@
 
       <details id="media-post" class="media-post">
         <summary>Desde un medio: crear o localizar publicación</summary>
+        <form id="media-search" class="media-post-form">
+          <label><span id="media-search-label">Buscar material en la memoria central</span> <input name="q" type="search" required></label>
+          <button type="submit" class="ghost" id="media-search-button">Buscar</button>
+        </form>
+        <p id="media-search-status" role="status"></p>
+        <ul id="media-search-results" class="media-source-results"></ul>
         <p id="media-post-help">Indica una referencia de medio. Si ya tiene una publicación no archivada, se recupera sin modificarla, aunque esté publicada o use otra plataforma. Si hay varias, se devuelve la de menor ID.</p>
         <form id="media-post-form" class="media-post-form" aria-describedby="media-post-help">
           <label>Referencia del medio <input name="media_ref" required maxlength="2000" autocomplete="off" placeholder="hoard://lumiere/render/…"></label>

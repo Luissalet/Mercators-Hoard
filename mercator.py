@@ -683,6 +683,8 @@ class Handler(BaseHTTPRequestHandler):
                 with reading() as conn:
                     items = publishing.queue(conn)
                 self._json(200, items)
+            elif path == "/api/posts/media-sources":
+                self._json(200, mercator_links.find_media_sources(query.get("q", "")))
             elif path == "/api/posts/calendar.ics":
                 import calendar_export
                 if set(query) - {'from', 'to', 'platform', 'q'}:

@@ -412,6 +412,12 @@ TOOLS.extend([
      "inputSchema": _schema(CRM_FILTERS), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.export(c, a), write=False)},
 ])
 TOOLS.append({
+    "name": "post_media_sources",
+    "description": "Search the central work memory for family items that can serve as publication sources.",
+    "inputSchema": _schema({"q": STRING}, ["q"]),
+    "annotations": _ann(True), "run": lambda args: mercator_links.find_media_sources(args["q"]),
+})
+TOOLS.append({
     "name": "post_share_card",
     "description": "Publish a short card for a scheduled or published post to central memory. Returns its original address.",
     "inputSchema": _schema({"post_id": INTEGER}, ["post_id"]),
