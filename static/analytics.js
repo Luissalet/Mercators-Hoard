@@ -36,11 +36,14 @@
   const comparisonLang = /(?:^|[?&])lang=en(?:&|$)/.test(location.search || '') ? 'en' : 'es';
   const comparisonLabels = {
     es: { title: 'Comparar capturas guardadas', earlier: 'Anterior', later: 'Posterior', delta: 'Cambio', metric: 'Métrica',
-      scope: 'Últimas dos capturas comparables. Los valores corresponden a las filas guardadas.',
+      scope: 'Los valores corresponden a las filas guardadas.',
+      compare: 'Comparar capturas', comparing: 'Comparando capturas…',
+      failed: 'No se han podido comparar. Elige dos capturas del mismo proyecto, sitio, origen y consulta.',
       empty: 'Aún no hay dos capturas comparables del mismo proyecto, sitio, origen y consulta.',
       noRows: 'Las dos capturas están vacías.', missing: 'Sin dato' },
     en: { title: 'Compare saved snapshots', earlier: 'Earlier', later: 'Later', delta: 'Change', metric: 'Metric',
-      scope: 'Latest two comparable snapshots. Values come from the saved rows.',
+      scope: 'Values come from the saved rows.', compare: 'Compare snapshots', comparing: 'Comparing snapshots…',
+      failed: 'Could not compare. Choose two snapshots for the same project, site, source and query.',
       empty: 'There are no two comparable snapshots for the same project, site, source and query yet.',
       noRows: 'Both snapshots are empty.', missing: 'No data' },
   }[comparisonLang];
@@ -63,6 +66,49 @@
     panel.lang = comparisonLang;
     panel.open = true;
     panel.append(node('summary', labels.title));
+    if (snapshots.length > 1) {
+      const chooser = node('form'), message = node('p'), button = node('button', labels.compare);
+      chooser.className = 'analytics-compare-picker';
+      message.setAttribute('role', 'status');
+      const buildSelect = (label, selected) => {
+        const wrapper = node('label', label), input = node('select');
+        for (const snapshot of snapshots) {
+          const option = node('option', [snapshot.query.site_id, displayPeriod(snapshot.query.date_range),
+            new Date(snapshot.observed_at).toLocaleString(comparisonLang)].join(' · '));
+          option.value = snapshot.id;
+          input.append(option);
+        }
+        input.value = selected;
+        wrapper.append(input);
+        chooser.append(wrapper);
+        return input;
+      };
+      const before = buildSelect(labels.earlier, comparison?.before_id || snapshots[1].id);
+      const after = buildSelect(labels.later, comparison?.after_id || snapshots[0].id);
+      button.type = 'submit';
+      chooser.append(button, message);
+      chooser.onsubmit = async event => {
+        event.preventDefault();
+        const generation = requestId, version = revision;
+        const selection = new URLSearchParams({before_id: before.value, after_id: after.value});
+        button.disabled = true;
+        before.disabled = after.disabled = true;
+        message.textContent = labels.comparing;
+        try {
+          const result = await request('/api/analytics/compare?' + selection);
+          if (generation !== requestId || version !== revision) return;
+          show(snapshots, result);
+          if (applied) applied.comparison = {before_id: result.before_id, after_id: result.after_id};
+          output.querySelector('summary')?.focus();
+        } catch {
+          if (generation === requestId && version === revision) message.textContent = labels.failed;
+        } finally {
+          button.disabled = false;
+          before.disabled = after.disabled = false;
+        }
+      };
+      panel.append(chooser);
+    }
     if (!comparison) {
       panel.append(node('p', labels.empty));
       output.append(panel);

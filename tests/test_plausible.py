@@ -54,3 +54,4 @@ def test_saved_comparison_matches_dimensions_without_inventing_missing_values():
         {'dimensions': ['/same'], 'values': [{'before': 0, 'after': 4, 'change': 4}]},
         {'dimensions': ['/removed'], 'values': [{'before': 9, 'after': None, 'change': None}]},
     ]}
+    assert stats.compare_saved(conn, previous['id'], current['id']) == comparison

@@ -113,9 +113,32 @@ def capture(conn, project, body, response, origin):
 def list_snapshots(conn, project='', limit=20):
     ensure(conn)
     rows = conn.execute('SELECT id,project,observed_at,origin,query,response FROM plausible_snapshots WHERE (?="" OR project=?) ORDER BY rowid DESC LIMIT ?',(project,project,max(1,min(100,int(limit))))).fetchall()
-    snapshots = [{'id': r[0], 'project': r[1], 'observed_at': r[2], 'origin': r[3],
-                  'query': json.loads(r[4]), 'response': json.loads(r[5])} for r in rows]
+    snapshots = [snapshot_record(row) for row in rows]
     return {'snapshots': snapshots, 'comparison': latest_comparison(snapshots)}
+
+
+def snapshot_record(row):
+    return {'id': row[0], 'project': row[1], 'observed_at': row[2], 'origin': row[3],
+            'query': json.loads(row[4]), 'response': json.loads(row[5])}
+
+
+def comparison_key(snapshot):
+    query = {key: value for key, value in snapshot['query'].items() if key != 'date_range'}
+    return snapshot['project'], snapshot['origin'], json.dumps(query, sort_keys=True)
+
+
+def compare_saved(conn, before_id, after_id):
+    ensure(conn)
+    if before_id == after_id:
+        raise ValueError('Choose two different snapshots.')
+    snapshots = {row[0]: snapshot_record(row) for row in conn.execute(
+        'SELECT id,project,observed_at,origin,query,response FROM plausible_snapshots WHERE id IN (?, ?)', (before_id, after_id))}
+    if not snapshots.keys() >= {before_id, after_id}:
+        raise ValueError('A saved snapshot is no longer available.')
+    before, after = snapshots[before_id], snapshots[after_id]
+    if comparison_key(before) != comparison_key(after):
+        raise ValueError('Choose snapshots of the same project, site, source and query.')
+    return compare_pair(before, after)
 
 
 def latest_comparison(snapshots):
@@ -123,15 +146,14 @@ def latest_comparison(snapshots):
     earlier = {}
     pair = None
     for snapshot in reversed(snapshots):
-        query = {key: value for key, value in snapshot['query'].items() if key != 'date_range'}
-        key = (snapshot['project'], snapshot['origin'], json.dumps(query, sort_keys=True))
+        key = comparison_key(snapshot)
         if key in earlier:
             pair = earlier[key], snapshot
         earlier[key] = snapshot
-    if pair is None:
-        return None
+    return compare_pair(*pair) if pair else None
 
-    before, after = pair
+
+def compare_pair(before, after):
     previous_rows = dimension_rows(before)
     current_rows = dimension_rows(after)
     rows = []

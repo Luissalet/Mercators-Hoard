@@ -696,9 +696,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._reply(200, exported['content'].encode('utf-8'), 'text/calendar; charset=utf-8',
                             {'Content-Disposition': 'attachment; filename="' + exported['filename'] + '"',
                              'X-Mercator-Events': str(exported['count'])})
-            elif path == "/api/analytics/history":
+            elif path in {"/api/analytics/history", "/api/analytics/compare"}:
                 import agent_tools
-                self._json(200, agent_tools.call_tool("plausible_history", query, cap=False))
+                name = "plausible_compare" if path.endswith("/compare") else "plausible_history"
+                if name == "plausible_compare":
+                    query = {key: query.get(key, "") for key in ("before_id", "after_id")}
+                self._json(200, agent_tools.call_tool(name, query, cap=False))
             elif path in {"/api/crm", "/api/crm/get", "/api/crm/summary", "/api/crm/export"}:
                 import agent_tools
                 name = {"/api/crm": "crm_list", "/api/crm/get": "crm_get", "/api/crm/summary": "crm_summary", "/api/crm/export": "crm_export"}[path]

@@ -259,6 +259,11 @@ def plausible_history(args):
     import plausible_stats as stats
     return _store(lambda conn: stats.list_snapshots(conn, args.get('project',''), args.get('limit',20)))
 
+
+def plausible_compare(args):
+    import plausible_stats as stats
+    return _store(lambda conn: stats.compare_saved(conn, args["before_id"], args["after_id"]), write=False)
+
 TOOLS: list[dict[str, Any]] = [
     {"name": "mercator_catalog",
      "description": "Search local Cults listings by name; find the ones without tags or listing. Read-only.\n"
@@ -353,6 +358,9 @@ TOOLS.extend([
      "annotations":{"readOnlyHint":False,"destructiveHint":False,"idempotentHint":True,"openWorldHint":True},"run":plausible_query},
     {"name":"plausible_history", "description":"Read saved website-statistics snapshots without network access. Read-only.\nLeer históricos de analítica web con consulta, fecha, origen y valores exactos.",
      "inputSchema":_schema({"project":STRING,"limit":INTEGER}),"annotations":_ann(True),"run":plausible_history},
+    {"name":"plausible_compare", "description":"Compare two compatible saved website-statistics snapshots without refreshing the source.",
+     "inputSchema":_schema({"before_id":STRING,"after_id":STRING}, ["before_id","after_id"]),
+     "annotations":_ann(True),"run":plausible_compare},
 ])
 CRM_FILTERS = {"project": STRING, "owner": STRING, "stage": {"type": "string", "enum": list(crm.STAGES)}, "company_id": STRING, "q": STRING}
 CRM_COMMON = {"id": STRING, "expected_revision": {"type": "integer", "minimum": 1}, "project": STRING, "owner": STRING, "notes": STRING, "people_ref": STRING, "source_ref": STRING}

@@ -9,6 +9,8 @@ Mercator sirve sus herramientas nativas en `GET /api/agent/tools` y admite llama
 
 La sección **Analítica web → Ver consultas guardadas** muestra la misma comparación que `GET /api/analytics/history` y MCP. La lectura del historial usa las capturas locales.
 
+`plausible_compare` y `GET /api/analytics/compare` comparan el par seleccionado con `before_id` y `after_id`. La interfaz permite elegir el par y muestra la misma respuesta.
+
 ## Elementos de la familia
 
 El manifiesto declara direcciones para fichas de publicaciones, webs, lotes de ventas, empresas y oportunidades. `post_get`, `sales_batch_get` y `crm_get` devuelven sus referencias. El acceso desde la agenda familiar abre la oportunidad que generó el seguimiento.
