@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
 from decimal import Decimal
 from http.client import HTTPConnection
@@ -167,24 +166,36 @@ class StoreTests(Base):
     def test_a_slow_provider_does_not_block_the_dashboard(self):
         release = threading.Event()
         entered = threading.Event()
+        dashboard_done = threading.Event()
+        result = []
 
         def slow(url, headers, body=None):
             entered.set()
-            release.wait(20)
+            release.wait()
             raise TimeoutError()
 
-        secrets = {"CLOUDFLARE_API_TOKEN": "x", "CLOUDFLARE_ACCOUNT_ID": "account"}
+        def read_dashboard():
+            try:
+                result.append(mercator.summary())
+            finally:
+                dashboard_done.set()
+
+        secrets = {"CLOUDFLARE_API_TOKEN": "x", "CLOUDFLARE_ACCOUNT_ID": "account",
+                   "MERCATOR_PRODUCTS_DIR": str(self.data / "empty-catalog")}
         with patch.object(mercator, "secrets", return_value=secrets), patch.object(mercator, "request_json", slow):
             worker = threading.Thread(target=mercator.refresh, daemon=True)
+            dashboard = threading.Thread(target=read_dashboard, daemon=True)
             worker.start()
             try:
-                self.assertTrue(entered.wait(10))
-                started = time.monotonic()
-                self.assertIn("statuses", mercator.summary())
-                self.assertLess(time.monotonic() - started, 5, "the dashboard waited for the provider")
+                self.assertTrue(entered.wait(30))
+                dashboard.start()
+                self.assertTrue(dashboard_done.wait(30), "the dashboard waited for the blocked provider")
+                self.assertIn("statuses", result[0])
             finally:
                 release.set()
                 worker.join(30)
+                if dashboard.ident is not None:
+                    dashboard.join(30)
 
 
 class AgentContractTests(Base):

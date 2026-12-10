@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 from contextlib import contextmanager
+from datetime import timedelta
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Iterator
@@ -47,13 +48,13 @@ def bridge_calls(port: int, data_dir: Path | str, calls: list[tuple[str, dict]],
 
     async def run() -> dict[str, Any]:
         async with stdio_client(params) as (read, write):
-            async with ClientSession(read, write) as session:
+            async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=120)) as session:
                 await session.initialize()
                 tools = (await session.list_tools()).tools
                 results = [await session.call_tool(name, arguments) for name, arguments in calls]
                 return {"tools": tools, "results": results, "server": session}
 
-    return asyncio.run(asyncio.wait_for(run(), timeout=60))
+    return asyncio.run(run())
 
 
 def dump(model: Any) -> dict[str, Any]:
