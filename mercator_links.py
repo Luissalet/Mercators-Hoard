@@ -20,6 +20,8 @@ Rules of «related» here:
 from __future__ import annotations
 
 from collections import OrderedDict
+from hashlib import sha256
+import json
 import os
 from threading import Lock, Thread
 from time import monotonic
@@ -100,6 +102,22 @@ def shadow_health() -> dict:
     mode = "shadow" if os.environ.get("MERCATOR_KNOWLEDGE_BACKEND") == "shadow" else "local"
     with _shadow_lock:
         return {"backend": mode, **_shadow_status}
+
+
+def publish_post_card(post: dict) -> dict:
+    if post["status"] not in RELATED_STATUSES:
+        raise ValueError("Schedule or publish the post before sharing its card.")
+    uri = post_uri(post["id"])
+    card = {
+        "uri": uri, "kind": "post", "scope": SCOPE,
+        "title": post["title"].strip() or f"Publicación · {post['platform_label']}",
+        "meta": {key: post[key] for key in ("status", "platform", "scheduled_at", "published_at") if post.get(key)},
+    }
+    digest = sha256(json.dumps(card, sort_keys=True).encode()).hexdigest()
+    answer = fam_know.remember(card, idempotency_key=f"mercator-post-{digest}", timeout_s=8)
+    if answer.get("ok"):
+        return {"ok": True, "ref": uri}
+    return {"ok": False, "queued": bool(answer.get("queued")), "ref": uri, "error": answer.get("error")}
 
 
 def observe_post(post: dict) -> None:

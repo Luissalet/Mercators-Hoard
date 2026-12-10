@@ -372,6 +372,11 @@ function showPostDetail(post, arrived = false, focus = true) {
   const related = $("#post-related");
   related.lang = detail.lang;
   const canAsk = Boolean(post.title?.trim()) && ["scheduled", "published"].includes(post.status);
+  const share = $("#post-share-card");
+  share.hidden = !["scheduled", "published"].includes(post.status);
+  share.disabled = false;
+  share.textContent = words("shareCard");
+  $("#post-share-status").hidden = true;
   related.hidden = !canAsk;
   if (canAsk) related.setAttribute("uri", post.ref || "hoard://mercator/post/" + post.id);
   else related.removeAttribute("uri");
@@ -391,6 +396,30 @@ function closePostDetail() {
   $("#post-related-status").hidden = true;
   if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname + location.search);
   $('[data-view][aria-selected="true"]').focus();
+}
+
+async function sharePostCard() {
+  const post = selectedDetail, generation = detailVersion, button = $("#post-share-card"), message = $("#post-share-status");
+  if (!post) return;
+  const words = window.mercatorFamilyView.words;
+  button.disabled = true;
+  message.textContent = words("sharing");
+  message.hidden = false;
+  let state = "shareFailed";
+  try {
+    const response = await fetch("/api/posts/share-card", {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({post_id: post.id}),
+    });
+    const answer = await response.json();
+    if (response.ok && answer.ok) state = "shared";
+    else if (answer.queued) state = "shareQueued";
+  } catch {
+    // Keep the action available after an interrupted request.
+  }
+  if (generation === detailVersion) {
+    message.textContent = words(state);
+    button.disabled = false;
+  }
 }
 
 function openEditor(post, preset, origin) {
@@ -745,6 +774,7 @@ function wire() {
     } else if (location.hash.startsWith("#post-")) history.replaceState(null, "", location.pathname + location.search);
   });
   $("#post-detail-close").addEventListener("click", closePostDetail);
+  $("#post-share-card").addEventListener("click", () => void sharePostCard());
   $("#post-detail-edit").addEventListener("click", () => {
     if (selectedDetail) openEditor({...selectedDetail});
     else void openFromHash();
@@ -852,6 +882,8 @@ async function openFromHash(arrived = true) {
   detail.querySelector(".post-copy-address")?.remove();
   $("#post-related").hidden = true;
   $("#post-related").removeAttribute("uri");
+  $("#post-share-card").hidden = true;
+  $("#post-share-status").hidden = true;
   edit.hidden = true;
   try {
     const response = await fetch("/api/posts/" + match[1] + "?view=reading");

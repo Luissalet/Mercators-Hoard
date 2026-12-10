@@ -52,6 +52,20 @@ class Base(unittest.TestCase):
 
 
 class PostsTests(Base):
+    def test_share_post_card_sends_a_stable_summary_without_editor_fields(self):
+        post = self.call("post_upsert", title="Example release", status="scheduled", platform="youtube",
+                         scheduled_at="2030-01-02", caption="Caption", notes="Working notes")["post"]
+        with patch("mercator_links.fam_know.remember", return_value={"ok": True}) as remember:
+            first = self.call("post_share_card", post_id=post["id"])
+            second = self.call("post_share_card", post_id=post["id"])
+        self.assertEqual(first, second)
+        self.assertEqual(first["ref"], post["ref"])
+        self.assertEqual(remember.call_args_list[0], remember.call_args_list[1])
+        self.assertEqual(remember.call_args.args[0], {
+            "uri": post["ref"], "kind": "post", "scope": {"sphere": "work"}, "title": "Example release",
+            "meta": {"platform": "youtube", "status": "scheduled", "scheduled_at": "2030-01-02"},
+        })
+
     def test_queue_lists_outstanding_posts_by_schedule(self):
         examples = (
             ("Late", "scheduled", "2030-01-02T09:00:00+01:00"),

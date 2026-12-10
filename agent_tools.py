@@ -99,6 +99,11 @@ def post_get(args: dict) -> dict:
     return result
 
 
+def post_share_card(args: dict) -> dict:
+    post = _store(lambda c: publishing.get_post(c, args["post_id"], metrics=False), write=False)
+    return mercator_links.publish_post_card(post)
+
+
 def post_upsert(args: dict) -> dict:
     def run(conn):
         post, previous, created = publishing.upsert_post(conn, args)
@@ -406,6 +411,12 @@ TOOLS.extend([
     {"name": "crm_export", "description": "Exportar CRM filtrado como JSON y CSV con referencias, actividades, fecha y resumen. Read-only.\nEl resultado MCP puede truncarse; para exportación completa usar la interfaz local.",
      "inputSchema": _schema(CRM_FILTERS), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.export(c, a), write=False)},
 ])
+TOOLS.append({
+    "name": "post_share_card",
+    "description": "Publish a short card for a scheduled or published post to central memory. Returns its original address.",
+    "inputSchema": _schema({"post_id": INTEGER}, ["post_id"]),
+    "annotations": _ann(False, True), "run": post_share_card,
+})
 TOOLS.append({
     "name": "posts_queue",
     "description": "List overdue, upcoming (seven days) and unscheduled publications. Read-only.\n"

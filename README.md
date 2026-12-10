@@ -26,6 +26,7 @@ Mercator brings project figures together in a local dashboard. It stores records
 
 **Publication** (`/publicacion`)
 - The **Publishing queue** shows overdue scheduled posts, upcoming posts for the next seven days, and ideas and drafts pending scheduling. It shows counts and opens each post directly.
+- **Save to central memory** shares a scheduled or published post card with its title, status, platform, dates and original address. The result indicates whether the card was saved or is awaiting delivery.
 - Record the platform (Instagram Reel/post, TikTok, YouTube Short/video, X, Cults3D, other), title, caption, hashtags, media reference, status (idea, draft, scheduled, published, archived), dates, URL and notes. References such as `hoard://lumiere/render/<id>`, `hoard://prospero/production/<id>` and `hoard://vulcan/model/<id>` are shown as text. For a preview, save the post with an absolute path to a supported local image or video.
 - Week or month calendar and a board by status, with a per-platform character counter and a copy-caption button. Scheduling and **Marcar publicada** update the local record. Publish the content on the platform separately.
 - **Desde un medio** creates or finds a draft for a media reference (an existing non-archived match is returned unchanged). **Usar como base** opens a new editable draft from a saved publication without carrying over dates, URL or metrics.

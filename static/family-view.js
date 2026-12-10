@@ -7,6 +7,9 @@
       stopped: "La memoria central no está en marcha.", memoryError: "La memoria central no ha podido contestar.",
       caption: "Texto", notes: "Notas", media: "Medio", copy: "Copiar dirección", copied: "Dirección copiada.",
       copyFailed: "No se ha podido copiar la dirección.", batch: "Ventas añadidas por la importación",
+      shareCard: "Guardar en la memoria central", sharing: "Guardando en la memoria central…",
+      shared: "Ficha guardada en la memoria central.", shareQueued: "Ficha pendiente de envío. Puedes reintentar.",
+      shareFailed: "No se ha podido guardar la ficha. Reintenta.",
       idea: "Idea", draft: "Borrador", scheduled: "Programada", published: "Publicada", archived: "Archivada" },
     en: { missing: "This item is no longer available.", arrived: "Opened from the family", list: "Back to the list",
       failed: "This item could not be opened. Try again.", retry: "Retry", loading: "Loading…",
@@ -14,6 +17,9 @@
       stopped: "The central memory is not running.", memoryError: "The central memory could not answer.",
       caption: "Caption", notes: "Notes", media: "Media", copy: "Copy address", copied: "Address copied.",
       copyFailed: "The address could not be copied.", batch: "Sales added by the import",
+      shareCard: "Save to central memory", sharing: "Saving to central memory…",
+      shared: "Card saved to central memory.", shareQueued: "Card waiting to be sent. You can retry.",
+      shareFailed: "The card could not be saved. Try again.",
       idea: "Idea", draft: "Draft", scheduled: "Scheduled", published: "Published", archived: "Archived" },
   };
   const words = (key, lang = language) => labels[lang === "en" ? "en" : "es"][key];
