@@ -29,6 +29,7 @@ if __name__ == "__main__":  # modules that ``import mercator`` must get this run
 
 import campaign
 import cults_catalog
+import catalog_preview
 import crm
 import mercator_family
 import mercator_links
@@ -383,9 +384,13 @@ def products() -> dict:
     return {"state": "ok", "count": len(items), "with_listing": sum(1 for item in items if item["has_listing"]), "items": items}
 
 
-def _scan_products() -> tuple[list[dict], bool]:
+def product_root() -> Path:
     default = Path.home() / "Desktop" / "Modelos" / "Contornos pokemon"
-    root = Path(secrets().get("MERCATOR_PRODUCTS_DIR") or default)
+    return Path(secrets().get("MERCATOR_PRODUCTS_DIR") or default)
+
+
+def _scan_products() -> tuple[list[dict], bool]:
+    root = product_root()
     if not root.is_dir():
         return [], False
     items = []
@@ -492,6 +497,7 @@ def background_refresh(stop: threading.Event) -> None:
 
 
 STATIC_FILES = {
+    "/catalog-preview.js": ("catalog-preview.js", "text/javascript; charset=utf-8"),
     "/campaign.js": ("campaign.js", "text/javascript; charset=utf-8"),
     "/copilot-context.js": ("copilot-context.js", "text/javascript; charset=utf-8"),
     "/family-view.js": ("family-view.js", "text/javascript; charset=utf-8"),
@@ -662,6 +668,12 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/sales/batch":
                 import agent_tools
                 self._json(200, agent_tools.call_tool("sales_batch_get", {"batch": query.get("batch", "")}, cap=False))
+            elif path == "/api/catalog/preview":
+                import agent_tools
+                self._json(200, agent_tools.call_tool("mercator_catalog_preview", {"product_id": query.get("id")}, cap=False))
+            elif path == "/api/catalog/photo":
+                data, mime = catalog_preview.photo(product_root(), query.get("id"), query.get("key", ""))
+                self._reply(200, data, mime, {"Cross-Origin-Resource-Policy": "same-origin"})
             elif path == "/api/catalog":
                 import agent_tools
                 flags = {key: {"true": True, "false": False}.get(query.get(key, "false"), query.get(key))

@@ -720,3 +720,34 @@ nav{flex-wrap:wrap;min-width:0}
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Local catalogue cover comparison */
+.catalog-card-link { display:block; width:fit-content; color:var(--mint); font-size:.86rem; margin-top:.4rem }
+.cover-dialog { width:min(940px,94vw); max-height:90vh; padding:0; border:1px solid var(--line); border-radius:14px; color:var(--bright); background:var(--panel); overflow-wrap:anywhere }
+.cover-dialog::backdrop { background:rgba(0,0,0,.68) }
+.cover-header,.cover-photos,.cover-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.cover-header { position:sticky; top:0; z-index:1; justify-content:space-between; padding:12px 18px; background:var(--panel); border-bottom:1px solid var(--line) }
+.cover-header h2 { font:1.28rem var(--hoard-font-serif); margin:0 }
+.cover-content { display:grid; gap:12px; padding:16px 18px; font-size:.9rem }
+.cover-content>* { min-width:0 }
+.cover-dialog button { border:1px solid var(--line); border-radius:6px; background:var(--bg); color:inherit; font-size:.85rem; padding:8px 11px; max-width:100%; overflow-wrap:anywhere; white-space:normal }
+.cover-dialog button[aria-pressed=true],.cover-dialog button:hover { color:var(--mint); border-color:currentColor }
+.cover-dialog button:disabled { opacity:.5 }
+.cover-tools a { margin-left:auto; color:var(--mint) }
+.cover-note,.cover-view small { color:var(--quiet); margin:0 }
+.cover-views { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); gap:16px; align-items:start }
+.cover-view { padding:12px; border-radius:10px; background:var(--bg); display:grid; gap:9px; min-width:0 }
+.cover-view h3 { margin:0; font-size:.9rem; color:var(--quiet) }
+.cover-view h4 { font:1.24rem var(--hoard-font-serif); margin:0 }
+.cover-stage { width:100%; background:#101416; display:grid; place-items:center; overflow:hidden; position:relative }
+.cover-stage img { position:absolute; inset:0; width:100%; height:100% }
+.cover-view p { white-space:pre-wrap; margin:0; line-height:1.5 }
+.cover-dialog .cover-warning { color:var(--amber) }
+.cover-ok { color:var(--mint) }
+@media(max-width:620px) {
+  .cover-views { grid-template-columns:minmax(0,1fr) }
+  .cover-content,.cover-header { padding:12px }
+  .cover-header h2 { font-size:1.08rem }
+  .cover-tools a { margin:0 auto 0 0 }
+  .cover-view:last-child { width:min(100%,276px); justify-self:center }
+}

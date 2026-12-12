@@ -1,5 +1,14 @@
 # Mercator en Faustus
 
+## Catálogo de productos
+
+Usa `mercator_catalog` para elegir un producto y pasa su ID a `mercator_catalog_preview` como `product_id`.
+También está disponible en `GET /api/catalog/preview?id=...`. La respuesta conserva el enlace de la ficha,
+sus atributos y el orden de hasta 24 fotos locales. Para cada cabecera de imagen válida, `crop_percent` indica
+el porcentaje de área que pierde una portada centrada de escritorio (16:9) y otra de móvil (4:5). El navegador
+comprueba la decodificación completa. El cálculo es geométrico y no identifica el motivo. Los enlaces a fotos
+usan claves de la ficha. No se descargan imágenes externas ni se publica la ficha.
+
 ## Campañas y revisiones creativas
 
 `campaign_draft_from_asset` recibe un encargo familiar v1 con `asset`, `creative`, `channel` y `caption` dentro de `payload`. Guarda el borrador y la referencia de la pieza en una transacción. `family_delivery_get` recupera el resultado por el mismo `request_id`. La interfaz y `post_campaign_get` muestran el origen y las revisiones creativas.

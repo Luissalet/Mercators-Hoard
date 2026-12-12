@@ -22,6 +22,7 @@ Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guar
 **Catálogo de productos**
 - Lee las carpetas de producto y sus ficheros `cults3d.json` sin modificarlos. Indica `MERCATOR_PRODUCTS_DIR` en el entorno o en `.env` para elegir la carpeta del catálogo.
 - Busca por título o ID local y filtra por todos, fichas sin etiquetas, o sin ficha / formato dañado, en páginas nativas de 50. Son indicadores locales de ficheros, no prueba de publicación.
+- **Comparar portada** muestra una vista local de escritorio (16:9) y otra de móvil (4:5). Revisa el área que queda fuera al centrar el recorte y alterna con la foto completa. La vista respeta el orden de los nombres locales de `images` o `photos` en `cults3d.json`. Sin lista usa el orden alfabético de la carpeta. Comprueba hasta 24 PNG, JPEG o WebP de hasta 12 MiB y 50 megapíxeles cada uno, señala fotos no disponibles y conserva el enlace de producto. No publica ni reescribe la ficha.
 - `catalog_from_vulcan` pide a Vulcan su catálogo de fichas y lo incorpora (requiere Vulcan en marcha).
 
 **Publicación** (`/publicacion`)
@@ -81,7 +82,7 @@ El bloque `x-knowledge` del manifiesto dice a la memoria central de la familia q
 El puente stdio `python mcp_server.py` requiere `pip install -r requirements.txt`. Reenvía las llamadas a las herramientas de Mercator al servidor HTTP local y arranca `python -m mercator` si el servidor está caído, salvo que se configure `MERCATOR_BRIDGE_AUTOSTART=0`. `MERCATOR_URL` sustituye la dirección que el puente obtiene de `MERCATOR_PORT`. El puente usa `MERCATOR_TOKEN` si se indica y, en su defecto, el fichero elegido con `MERCATOR_TOKEN_FILE` o el token de `MERCATOR_DATA_DIR`.
 
 Herramientas por grupos:
-- Catálogo y ventas: `mercator_catalog`, `mercator_sales`, `sales_batch_get`, `catalog_from_vulcan`.
+- Catálogo y ventas: `mercator_catalog`, `mercator_catalog_preview`, `mercator_sales`, `sales_batch_get`, `catalog_from_vulcan`.
 - Publicación: `posts_list`, `post_get`, `post_upsert`, `post_schedule`, `post_publish`, `post_draft_from_media`, `post_caption_suggest`, `post_metrics_add`, `post_metrics_compare`, `posts_stats`, `posts_calendar_export`.
 - Webs: `website_publish`, `website_status`, `website_form_check`, `website_form_check_undo`, `website_submissions`, `website_export`, `website_export_undo`, `website_unpublish`, `website_undo`.
 - Analítica: `plausible_query`, `plausible_history`.

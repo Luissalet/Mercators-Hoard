@@ -230,6 +230,12 @@ def catalog_search(args: dict) -> dict:
     return mercator.catalog_query(**args)
 
 
+def catalog_card(args: dict) -> dict:
+    import catalog_preview
+    import mercator
+    return catalog_preview.preview(mercator.product_root(), args["product_id"], cults_catalog.list_items(mercator.DB))
+
+
 def sales_search(args: dict) -> dict:
     import mercator
     return mercator.sales_query(**args)
@@ -320,6 +326,11 @@ TOOLS: list[dict[str, Any]] = [
                     "sinónimos: catálogo, modelos, productos, tags.",
      "inputSchema": _schema({"query": STRING, "untagged": BOOLEAN, "missing": BOOLEAN, "offset": INTEGER, "limit": INTEGER}),
      "annotations": {"readOnlyHint": True, "openWorldHint": False}, "run": catalog_search},
+    {"name": "mercator_catalog_preview",
+     "description": "Compare local mobile and desktop covers by product ID from mercator_catalog. Read-only.\n"
+                    "Revisar fotos en orden, ausencias y porcentaje de recorte en las portadas 16:9 y 4:5. Sin publicar.",
+     "inputSchema": _schema({"product_id": STRING}, ["product_id"]),
+     "annotations": {"readOnlyHint": True, "openWorldHint": False}, "run": catalog_card},
     {"name": "mercator_sales",
      "description": "Imported Cults sales by product, totals per currency. Read-only.\n"
                     "Consultar ventas de Cults importadas por producto, con totales separados por moneda. Solo lectura; "

@@ -228,6 +228,10 @@ function showCatalog(data) {
   for (const item of data.items) {
     const row = el("tr"), product = el("td", "", item.title);
     product.append(el("small", "catalog-id", `ID local: ${item.id}`));
+    const preview = el("a", "catalog-card-link", "Comparar portada");
+    preview.href = "/?" + new URLSearchParams({catalog_preview: item.id}) + "#catalogo";
+    preview.setAttribute("data-product", item.id);
+    product.append(preview);
     const label = item.invalid_listing ? "Formato dañado" : item.has_listing ? "Ficha local" : "Sin ficha";
     const changed = el("td", "", item.updated_at ? dateLabel(item.updated_at) : "—");
     if (item.updated_at) changed.title = item.updated_at;
@@ -341,7 +345,7 @@ window.mercatorCopilot?.register('dashboard', {
         mapping: Object.fromEntries([...$("#column-mapping").querySelectorAll('select')]
           .map(select => [select.name, select.value]))}}}};
     if (location.hash === '#catalogo') return {active_objects: [],
-      view: {catalog: {draft: catalogFields(), pending: catalogDirty, loading: catalogBusy, requested: catalogAttempt?.args || null, applied: catalogApplied}}};
+      view: {catalog: {draft: catalogFields(), pending: catalogDirty, loading: catalogBusy, requested: catalogAttempt?.args || null, applied: catalogApplied, preview: window.catalogPreview?.() || null}}};
     return null;
   },
   refresh() { void load(); },
