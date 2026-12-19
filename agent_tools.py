@@ -318,8 +318,15 @@ def plausible_history(args):
 def plausible_compare(args):
     import plausible_stats as stats
     return _store(lambda conn: stats.compare_saved(conn, args["before_id"], args["after_id"]), write=False)
+LINK_HEALTH = "mercator_link_health"
+
 
 TOOLS: list[dict[str, Any]] = [
+    {"name": LINK_HEALTH,
+     "description": "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.",
+     "inputSchema": _schema({}),
+     "annotations": {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False},
+     "run": lambda args: {"ok": True, "app": "mercator", "status": "ready"}},
     {"name": "mercator_catalog",
      "description": "Search local Cults listings by name; find the ones without tags or listing. Read-only.\n"
                     "Buscar fichas locales de Cults por nombre y revisar cuáles carecen de etiquetas o ficha. Solo lectura; "
@@ -662,6 +669,7 @@ def call_tool(name: str, arguments: dict | None, *, cap: bool = True) -> Any:
     for field in tool["inputSchema"].get("required", []):
         if args.get(field) in (None, ""):
             raise ValueError(f"Falta el argumento {field}")
-    _configure()
+    if name != LINK_HEALTH:
+        _configure()
     result = tool["run"](args)
     return cap_result(result) if cap else result

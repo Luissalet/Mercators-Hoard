@@ -126,3 +126,5 @@ node --test "tests/*.test.mjs"
 ```
 
 También puedes ejecutar las pruebas de Python con `python -m pytest tests` si tienes pytest. Las pruebas del puente stdio necesitan el paquete `mcp` y se omiten si no está instalado.
+
+La herramienta de solo lectura `mercator_link_health` acepta una llamada HTTP autenticada sin argumentos. Devuelve el ID y el estado de la app sin leer proyectos web ni contactar con servicios de publicación.

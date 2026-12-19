@@ -73,6 +73,8 @@ Set `MERCATOR_PORT` and `MERCATOR_DATA_DIR` in the server environment to overrid
 
 ## Connection with Faustus and the Hub
 
+The read-only `mercator_link_health` tool takes no arguments. Its authenticated HTTP call returns the app ID and status without reading website projects or contacting publishing services.
+
 Production handoffs cover local website publishing, form verification, hosting ZIP export, and publication records with calendar entries.
 
 The plugin manifest is `faustus-plugin.json` (family contract, `x-family`). `GET /api/health` identifies the service and `GET /api/agent/tools` lists native tools. `POST /api/agent/call` accepts `{name, arguments}` and requires the app's bearer token, created at startup in `data/mcp-token` by default.

@@ -807,8 +807,9 @@ class Handler(BaseHTTPRequestHandler):
             error = f"{type(exc).__name__}: {exc}"[:200]
             self._json(500, {"ok": False, "error": error, "code": "internal"})
         finally:
-            mercator_family.record_call(name or "?", ok, int((time.monotonic() - started) * 1000),
-                                        caller=str(body.get("caller") or ""), error=error)
+            if name != agent_tools.LINK_HEALTH:
+                mercator_family.record_call(name or "?", ok, int((time.monotonic() - started) * 1000),
+                                            caller=str(body.get("caller") or ""), error=error)
 
     def do_POST(self) -> None:
         if not self._trusted():
