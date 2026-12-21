@@ -63,3 +63,11 @@ En una publicación programada o publicada, «Relacionado» consulta todas las e
 `website_submissions` devuelve `source`, `reference` y `handled` para cada envío. El filtro `state` admite `pending` y `handled`. `website_submission_review`, o `POST /api/websites/submissions/review`, pone o quita el estado tratado con `slug`, `source`, `reference` y `handled`. Repetir el estado conserva el mismo resultado.
 
 `crm_deal_from_submission`, o `POST /api/websites/submissions/deal`, crea o recupera una oportunidad a partir de `slug`, `source`, `reference` y `company_id`. La respuesta contiene la oportunidad y su referencia. El envío original tiene su propia dirección `hoard://mercator/submission/{slug}/{source}/{reference}`.
+
+## Lanzamientos
+
+`launch_create` empieza un lanzamiento desde un producto (`product_id`), una cosa de otra app (`source`, dirección `hoard://`) o un título. `launch_get` devuelve la ficha, las fotos y archivos, las cuentas y `checks`: lo que falta para salir. `launch_add` trae otra foto, vídeo, archivo o texto y `launch_nearby` dice qué hay relacionado en las otras apps. `launch_update` cambia título, descripción, etiquetas, precio, gastos, estado o enlace; con el modo de propuestas, el cambio se ve sobre la ficha y se acepta ahí. `launch_plan_posts` escribe una publicación por red con fecha, `launch_page` hace una página local con formulario de encargo y `launch_package` deja el ZIP listo para subir. Ninguna sube nada a internet.
+
+## Interfaz
+
+Una sola página para todo: `/#lanzamientos`, `/#publicaciones`, `/#catalogo`, `/#ventas`, `/#crm`, `/#empresas`, `/#formularios`, `/#webs`, `/#analitica` y `/#proyectos`. `/#lanzamiento-N` y `/#post-N` abren una ficha. Las direcciones de las páginas anteriores (`/publicacion`, `/websites`, `?crm=`, `?batch=`, `?catalog_preview=`) siguen llegando al mismo sitio.

@@ -568,7 +568,7 @@ class ContractTests(Base):
         self.assertEqual(self.http("GET", f"/api/posts/{c['id']}/media")[0], 404)
 
     def test_pages_are_served_and_foreign_hosts_refused(self):
-        for path, marker in (("/publicacion", b"Publicaci"), ("/publicacion.js", b"openEditor"), ("/publicacion.css", b".cal-grid")):
+        for path, marker in (("/", b"/shell.js"), ("/publicacion", b"/shell.js"), ("/websites", b"/shell.js"), ("/posts.js", b"openPost"), ("/mercator.css", b".m-mes")):
             status, raw, _ = self.http("GET", path)
             self.assertEqual(status, 200)
             self.assertIn(marker, raw)

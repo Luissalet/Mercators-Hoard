@@ -97,12 +97,11 @@ class OpenByUriTests(unittest.TestCase):
             self.assertEqual(res["url"], "http://app.test/")
 
     def test_the_pages_read_those_addresses(self):
-        publication = (ROOT / "static" / "publicacion.js").read_text(encoding="utf-8")
-        self.assertIn(r"location.hash.match(/^#post-(\d{1,12})$/)", publication)
-        crm = (ROOT / "static" / "crm.js").read_text(encoding="utf-8")
-        self.assertIn(r".get('crm')?.match(/^(company|deal)-([a-f0-9]{32})$/)", crm)
-        self.assertIn("edit(linked[1], linked[2], null, true)", crm)
-        self.assertIn('<section id="crm"', (ROOT / "static" / "index.html").read_text(encoding="utf-8"))
+        shell = (ROOT / "static" / "shell.js").read_text(encoding="utf-8")
+        for needle in (r"/^post-(\d+)$/", r"/^lanzamiento-(\d+)$/", r".get('crm')?.match(/^(company|deal)-([a-f0-9]{32})$/)",
+                       "query.get('batch')", "query.get('catalog_preview')", "query.get('receipt')", "query.get('site')",
+                       "query.get('compare_from')", "query.get('finding')"):
+            self.assertIn(needle, shell)
 
 
 class Base(unittest.TestCase):
@@ -293,25 +292,18 @@ class RouteTests(Base):
 
 
 class PageTests(unittest.TestCase):
-    def test_the_publication_page_mounts_related_and_links(self):
-        page = (ROOT / "static" / "publicacion.html").read_text(encoding="utf-8")
-        script = (ROOT / "static" / "publicacion.js").read_text(encoding="utf-8")
-        for needle in ('src="/api/family/related.js"', 'src="/api/family/uri-links.js"', '<hoard-related id="post-related"'):
+    def test_a_post_mounts_related_and_every_reference_is_a_link(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        posts, crm, ui = ((ROOT / "static" / name).read_text(encoding="utf-8") for name in ("posts.js", "crm.js", "ui.js"))
+        for needle in ('src="/api/family/related.js"', 'src="/api/family/uri-links.js"', 'src="/api/family/proposals.js"'):
             self.assertIn(needle, page)
-        self.assertIn("hoard://mercator/post/", script)
-        self.assertIn("family.enhance(text)", script)
-        for text in (page, script):                     # the page never hands the form's text or a title to the element
+        self.assertIn("h('hoard-related', { uri: post.ref })", posts)
+        self.assertIn("window.hoardLinks.enhance", ui)
+        self.assertIn("ref(a.source_ref)", crm)
+        self.assertNotIn("hoard-related", crm)
+        for text in (page, posts):                     # the page never hands the form's text or a title to the element
             self.assertNotIn("text-from", text)
             self.assertNotIn("item-title", text)
-
-    def test_the_crm_links_its_references_and_mounts_no_related(self):
-        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-        script = (ROOT / "static" / "crm.js").read_text(encoding="utf-8")
-        self.assertIn('src="/api/family/uri-links.js"', page)
-        self.assertIn("family?.enhance(history", script)
-        for text in (page, script):
-            self.assertNotIn("hoard-related", text)
-            self.assertNotIn("related.js", text)
 
 
 if __name__ == "__main__":

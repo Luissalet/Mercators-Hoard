@@ -1,300 +1,94 @@
-(() => {
-  const root = document.querySelector('#crm');
-  if (!root) return;
-  const $ = s => root.querySelector(s);
-  const filters = $('#crm-filters'), editor = $('#crm-editor'), message = $('#crm-message');
-  const family = window.mercatorFamilyView;
-  const english = family?.language === 'en';
-  const local = (spanish, englishText) => english ? englishText : spanish;
-  const labels = english
-    ? {lead:'Lead',qualified:'Qualified',proposal:'Proposal',negotiation:'Negotiation',won:'Won',lost:'Lost',archived:'Archived'}
-    : {lead:'Contacto inicial',qualified:'Cualificada',proposal:'Propuesta',negotiation:'Negociación',won:'Ganada',lost:'Perdida',archived:'Archivada'};
-  let offset = 0, total = 0, busy = false, currentKind = '', current = null, activityAttempt = null;
-  let loadVersion = 0;
-  let fieldId = 0;
-  let formBaseline = {};
-  const values = form => {
-    const fields = Object.fromEntries(new FormData(form));
-    if (currentKind === 'deal') {
-      fields.probability = Number(fields.probability);
-      fields.document_refs = fields.document_refs.split('\n').map(v => v.trim()).filter(Boolean);
-    }
-    return fields;
-  };
-  window.mercatorCopilot?.register('crm', {
-    async context() {
-      if (location.hash !== '#crm') return null;
-      const kind = currentKind, id = current?.id;
-      const form = editor.hidden ? null : editor.querySelector('form');
-      const fields = form ? window.mercatorCopilot.changed(values(form), formBaseline) : {};
-      const activity = editor.querySelectorAll('form')[1];
-      const activityFields = activity ? Object.fromEntries(new FormData(activity)) : null;
-      const filterFields = Object.fromEntries(new FormData(filters));
-      let row = null;
-      if (form && id) {
-        try { row = await request('/api/crm/get?' + new URLSearchParams({kind, id})); }
-        catch { /* A removed row is no longer an active object. Keep its local draft. */ }
-      }
-      return { active_objects: row ? [{ kind: 'crm-' + kind,
-        object_id: row.id, title: row.name || row.title }] : [],
-        view: { editor: form ? { kind: 'crm-' + kind, object_id: row?.id || null,
-          missing: Boolean(id && !row),
-          dirty: Object.keys(fields).length > 0, fields,
-          activity: activityFields } : null, filters: filterFields } };
-    },
-    refresh() { void work(load); },
-  });
-  const node = (tag, text) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; };
-  const option = (value, text) => {const el = node('option',text); el.value=value; return el;};
-  for (const [id, label] of Object.entries(labels)) filters.elements.stage.append(option(id,label));
-  const query = () => new URLSearchParams([...new FormData(filters)].filter(([,v]) => v !== ''));
-  async function request(url, body) {
-    const response = await fetch(url, body === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const data = await response.json(); if (!response.ok || data.ok === false) throw new Error(data.error || 'No se pudo completar la operación. Reintenta.'); return data;
+// Deals and companies: a table, its follow-ups, and each record with its history.
+import { STAGE, T, api, area, arrows, ask, btn, busy, copyRef, day, dayKey, download, empty, far, h, iconBtn, input, later, loading, menu, money, num, pick, plural, ref, select, sure, thing, toast, when } from './ui.js';
+
+const PAGE = 50, state = { q: '', stage: '', project: '', owner: '', company: null, offset: 0, id: null, kind: 'deal' };
+let body = null, rows = null, record = null, companies = [];
+const query = () => new URLSearchParams(Object.entries({ q: state.q, stage: state.stage, project: state.project, owner: state.owner, company_id: state.company?.id || '' }).filter(([, v]) => v));
+const uriOf = (kind, id) => `hoard://mercator/crm/${kind}/${id}`;
+
+export async function render(ui, view) {
+  const people = view.id === 'empresas'; state.kind = people ? 'company' : 'deal'; state.offset = 0;
+  const find = later(() => { state.offset = 0; void read(ui, view); }, 220), more = iconBtn('more', T('Más', 'More'), () => menu(more, [{ label: T('Exportar a CSV', 'Export to CSV'), run: () => void save('csv') }, { label: T('Exportar todo a JSON', 'Export everything to JSON'), run: () => void save('json') }]));
+  const text = (key, label) => input(key, state[key], { placeholder: label, 'aria-label': label, style: 'width:120px', oninput: (e) => { state[key] = e.target.value; find(); } });
+  body = h('div', { style: 'display:contents' });
+  ui.main.replaceChildren(h('div.h-herr', input('q', state.q, { type: 'search', placeholder: people ? T('Filtrar empresas', 'Filter companies') : T('Filtrar oportunidades', 'Filter deals'), 'aria-label': T('Filtrar', 'Filter'), oninput: (e) => { state.q = e.target.value; find(); } }),
+    people ? null : select('stage', [['', T('Todas las etapas', 'All stages')], ...Object.entries(STAGE)], state.stage, { 'aria-label': T('Etapa', 'Stage'), onchange: (e) => { state.stage = e.target.value; state.offset = 0; void read(ui, view); } }), text('project', T('Proyecto', 'Project')), text('owner', T('Responsable', 'Owner')),
+    state.company && !people ? btn(state.company.name, () => { state.company = null; void render(ui, view); }, { icon: 'x', title: T('Ver todas las empresas', 'Show every company') }) : null, h('span.h-crece'), btn(people ? T('Nueva empresa', 'New company') : T('Nueva oportunidad', 'New deal'), () => void create(ui, view), { class: 'h-btn-1', icon: 'plus' }), more), body);
+  body.replaceChildren(loading()); await read(ui, view);
+  if (view.args.id === 'nueva') await create(ui, view); else if (view.args.id) await open(ui, view, view.args.id);
+}
+export const refresh = async (ui, view) => { if (!body?.isConnected) return; await read(ui, view); if (record && !record.dirty()) await open(ui, view, record.row.id, true); };
+
+async function read(ui, view) {
+  const mark = (read.mark = {}), args = query(), people = state.kind === 'company'; let sum;
+  try { const page = new URLSearchParams(args); page.set('offset', state.offset); page.set('limit', PAGE); [rows, sum] = await Promise.all([api(`/api/crm?${page}`), api(`/api/crm/summary?${args}`)]); }
+  catch (error) { if (mark === read.mark) body.replaceChildren(empty(error.message, btn(T('Reintentar', 'Retry'), () => void read(ui, view)))); return; }
+  if (mark !== read.mark || !view.live()) return;
+  const total = people ? rows.company_total : rows.deal_total, list = people ? rows.companies : rows.deals, today = dayKey(new Date());
+  view.status = () => ui.status(people ? plural(total, 'empresa', 'empresas', 'company', 'companies') : plural(total, 'oportunidad', 'oportunidades', 'deal', 'deals'), ...(people ? [] : Object.entries(sum.currencies).flatMap(([c, v]) => [T(`Abierto ${money(v.open, c)}`, `Open ${money(v.open, c)}`), T(`Ponderado ${money(v.weighted, c)}`, `Weighted ${money(v.weighted, c)}`), T(`Ganado ${money(v.won, c)}`, `Won ${money(v.won, c)}`)])),
+    total > PAGE ? h('span', btn(T('Anteriores', 'Previous'), () => { state.offset -= PAGE; void read(ui, view); }, { class: 'h-btn-0 h-btn-s', disabled: !state.offset }), `${state.offset + 1}–${state.offset + list.length}`, btn(T('Siguientes', 'Next'), () => { state.offset += PAGE; void read(ui, view); }, { class: 'h-btn-0 h-btn-s', disabled: state.offset + list.length >= total })) : null); view.status();
+  if (!list.length) { body.replaceChildren(empty(args.size ? T('Nada coincide', 'Nothing matches') : people ? T('No hay empresas', 'No companies yet') : T('No hay oportunidades', 'No deals yet'), args.size ? null : btn(people ? T('Añadir una', 'Add one') : T('Añadir la primera', 'Add the first'), () => void create(ui, view)))); return; }
+  const line = (x, cells) => h('tr', { tabindex: 0, 'data-fila': x.id, 'aria-selected': String(x.id === state.id), ...thing(x.ref, 'text', x.name || x.title), onclick: () => void open(ui, view, x.id), onkeydown: (e) => { if (e.key === 'Enter') void open(ui, view, x.id); } }, cells);
+  if (people) { body.replaceChildren(h('div.h-rueda', arrows(h('table.h-tabla', h('thead', h('tr', [T('Empresa', 'Company'), T('Sector', 'Segment'), T('Proyecto', 'Project'), T('Responsable', 'Owner')].map((x) => h('th', x)))), h('tbody', list.map((x) => line(x, [h('td', x.name), h('td.flojo', x.segment), h('td.flojo', x.project), h('td.flojo', x.owner)]))))))); return; }
+  const deal = (x) => line(x, [h('td', x.title), h('td.flojo', x.company_name), h('td.flojo', STAGE[x.stage]), h('td.h-num', money(x.amount, x.currency)), h('td', x.next_action), h(`td${x.due_on && x.due_on < today && !closed(x) ? '.m-peligro' : '.flojo'}`, x.due_on ? (Math.abs(new Date(x.due_on) - Date.now()) < 8 * 864e5 ? far(x.due_on) : day(x.due_on)) : '')]);
+  const closed = (x) => ['won', 'lost', 'archived'].includes(x.stage), soon = dayKey(new Date(Date.now() + 7 * 864e5)); let left = [...list].sort((a, b) => (a.due_on || '9').localeCompare(b.due_on || '9'));
+  const groups = [[T('Seguimiento vencido', 'Follow-up overdue'), (x) => !closed(x) && x.due_on && x.due_on < today], [T('Hoy', 'Today'), (x) => !closed(x) && x.due_on === today], [T('Próximos siete días', 'Next seven days'), (x) => !closed(x) && x.due_on && x.due_on <= soon], [T('Más adelante', 'Later'), (x) => !closed(x) && x.due_on], [T('Sin fecha', 'No date'), (x) => !closed(x)], [T('Cerradas', 'Closed'), () => true]];
+  const out = []; for (const [label, test] of groups) { const mine = left.filter(test); left = left.filter((x) => !mine.includes(x)); if (mine.length) out.push(h('tr', h('th', { colspan: 6, scope: 'rowgroup' }, `${label} (${mine.length})`)), ...mine.map(deal)); }
+  body.replaceChildren(h('div.h-rueda', arrows(h('table.h-tabla.m-tratos', h('thead', h('tr', h('th', T('Oportunidad', 'Deal')), h('th', T('Empresa', 'Company')), h('th', T('Etapa', 'Stage')), h('th.h-num', T('Importe', 'Amount')), h('th', T('Siguiente paso', 'Next step')), h('th', T('Para', 'Due')))), h('tbody', out)))));
+}
+
+async function save(kind) { try { const d = await api(`/api/crm/export?${query()}`); download(`mercator-crm.${kind}`, new Blob([kind === 'csv' ? `\ufeff${d.csv}` : JSON.stringify(d, null, 2)], { type: kind === 'csv' ? 'text/csv;charset=utf-8' : 'application/json' })); } catch (error) { toast(error.message); } }
+async function create(ui, view) {
+  if (state.kind === 'deal') { ({ companies } = await api('/api/crm/companies')); if (!companies.length) { const got = await newCompany(); if (!got) return; companies = [got]; } }
+  if (record?.dirty() && !(await leave())) return; state.id = null; pick(body, ''); record = new Record(ui, view, state.kind, { stage: 'lead', currency: 'EUR', amount: '', probability: 0, project: state.project, company_id: state.company?.id }); ui.show(); record.form.querySelector(state.kind === 'deal' ? '[name=title]' : '[name=name]').focus();
+}
+export async function newCompany() { const got = await ask({ title: T('Nueva empresa', 'New company'), action: T('Añadir', 'Add'), body: h('label.h-dato', h('span', T('Nombre', 'Name')), input('name', '', { required: true, maxlength: 200 })), submit: (d) => api('/api/crm/company', { name: d.get('name') }) }); return got?.company; }
+const leave = () => sure(T('Hay cambios sin guardar', 'Unsaved changes'), T('Si sigues, se pierden.', 'They will be lost if you go on.'), T('Descartar', 'Discard'));
+async function open(ui, view, id, quiet) {
+  if (record?.dirty() && record.row.id !== id && !(await leave())) return;
+  let row; const kind = state.kind;
+  try { [row, companies] = await Promise.all([api(`/api/crm/get?${new URLSearchParams({ kind, id })}`), kind === 'deal' ? api('/api/crm/companies').then((x) => x.companies) : []]); }
+  catch (error) { ui.inspect(ui.head(T('No está', 'Not here')), empty(T('Este registro ya no existe', 'This record no longer exists'))); if (!quiet) ui.show(); return; }
+  if (!view.live()) return; state.id = id; pick(body, id); ui.mark(`${kind === 'deal' ? 'crm' : 'empresas'}/${id}`); record = new Record(ui, view, kind, row); if (!quiet) ui.show();
+}
+
+class Record {
+  constructor(ui, view, kind, row) {
+    Object.assign(this, { ui, view, kind, row });
+    const line = (key, label, props = {}) => h('label.h-dato', h('span', label), input(key, row[key], { maxlength: 1000, 'data-proposal-path': key, ...props })), pickOne = (key, label, options, value) => h('label.h-dato', h('span', label), select(key, options, value, { 'data-proposal-path': key })), tall = (key, label, value, props) => h('label.m-alto', h('span', label), area(key, value, { 'data-proposal-path': key, ...props }));
+    this.form = h('form.m-form', { oninput: () => this.touch(), onsubmit: (e) => { e.preventDefault(); void this.save(); }, onkeydown: (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); void this.save(); } } },
+      kind === 'company' ? [line('name', T('Empresa', 'Company'), { required: true }), line('segment', T('Sector', 'Segment'))] : [line('title', T('Oportunidad', 'Deal'), { required: true }), pickOne('company_id', T('Empresa', 'Company'), companies.map((c) => [c.id, c.name]), row.company_id || companies[0]?.id), pickOne('stage', T('Etapa', 'Stage'), Object.entries(STAGE), row.stage),
+        h('label.h-dato', h('span', T('Importe', 'Amount')), h('span', { style: 'display:grid;grid-template-columns:1fr 64px;gap:6px' }, input('amount', String(row.amount || '').replace('.', T(',', '.')), { inputmode: 'decimal', 'data-proposal-path': 'amount' }), input('currency', row.currency || 'EUR', { pattern: '[A-Z]{3}', maxlength: 3, required: true, 'aria-label': T('Moneda', 'Currency') }))), line('probability', T('Probabilidad %', 'Probability %'), { type: 'number', min: 0, max: 100, required: true }),
+        line('next_action', T('Siguiente paso', 'Next step')), line('due_on', T('Para', 'Due'), { type: 'date' })],
+      line('project', T('Proyecto', 'Project')), line('owner', T('Responsable', 'Owner')), line('people_ref', T('Persona', 'Person'), { placeholder: 'hoard://people/' }), line('source_ref', T('Origen', 'Source'), { placeholder: 'hoard://' }),
+      kind === 'deal' ? tall('document_refs', T('Documentos, uno por línea', 'Documents, one per line'), (row.document_refs || []).join('\n'), { rows: 2, placeholder: 'hoard://' }) : null, tall('notes', T('Notas', 'Notes'), row.notes, { rows: 4, maxlength: 8000 }));
+    this.base = this.values(); this.saver = btn(row.id ? T('Guardar', 'Save') : T('Añadir', 'Add'), () => void this.save(), { class: 'h-btn-1' });
+    const more = iconBtn('more', T('Más', 'More'), () => menu(more, [kind === 'company' ? { label: T('Ver sus oportunidades', 'See its deals'), run: () => { state.company = { id: row.id, name: row.name }; state.q = ''; ui.go('crm'); } } : { label: T('Ver la empresa', 'See the company'), run: () => ui.go(`empresas/${row.company_id}`) }, kind === 'deal' && row.next_action ? { label: T('Apuntar el paso como compromiso', 'Record the step as a commitment'), run: () => void this.commit() } : null, copyRef(row.ref || uriOf(kind, row.id))]));
+    const links = [row.people_ref, row.source_ref, ...(row.document_refs || [])].filter((x) => x?.startsWith('hoard://'));
+    ui.inspect(ui.head(row.name || row.title || (kind === 'deal' ? T('Nueva oportunidad', 'New deal') : T('Nueva empresa', 'New company')), row.id && more, iconBtn('x', T('Cerrar', 'Close'), () => void this.close(), { class: 'm-no-movil' })),
+      h('div.h-rueda', row.id ? h('hoard-proposal', { uri: row.ref }) : null, this.form, links.length ? h('div.m-sec', { style: 'border-top:1px solid var(--hoard-linea)' }, h('h3', T('Vinculado', 'Linked')), h('div.m-origen', links.map((x) => h('div', ref(x))))) : null, kind === 'deal' && row.id ? this.history() : null), h('div.m-pie', h('span.m-sep'), this.saver));
+    this.touch(); customElements.whenDefined('hoard-proposal').then(() => window.hoardProposals?.watch?.(this.form, { uri: row.ref }));
   }
-  function lock(value) {busy=value; for(const button of root.querySelectorAll('button')) button.disabled=value; if(!value){$('#crm-prev').disabled=offset===0;$('#crm-next').disabled=offset+50>=total;}}
-  async function work(fn) {
-    if(busy) return; lock(true); message.textContent='Cargando…';
-    try {if(await fn()!==false)message.textContent='Operación completada.';} catch(e){message.textContent=e.message;}
-    finally {lock(false);}
+  values() { const v = Object.fromEntries(new FormData(this.form)); if (this.kind === 'deal') { v.probability = Number(v.probability); v.amount = v.amount.trim().replace(',', '.') || '0'; v.document_refs = v.document_refs.split('\n').map((x) => x.trim()).filter(Boolean); } return v; }
+  changed() { return Object.fromEntries(Object.entries(this.values()).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(this.base[k]))); }
+  dirty() { return this.form.isConnected && Object.keys(this.changed()).length > 0; }
+  touch() { this.saver.disabled = !this.dirty() && Boolean(this.row.id); }
+  async close() { if (this.dirty() && !(await leave())) return; record = null; state.id = null; pick(body, ''); this.ui.inspect(null); this.ui.mark(this.kind === 'deal' ? 'crm' : 'empresas'); }
+  async save() {
+    if (!this.form.reportValidity()) return;
+    const got = await busy(this.saver, () => (this.row.id ? api('/api/crm/patch', { kind: this.kind, id: this.row.id, fields: this.changed() }) : api(`/api/crm/${this.kind}`, this.values()))); if (!got) return;
+    this.base = this.values(); await read(this.ui, this.view); await open(this.ui, this.view, got[this.kind].id, true); this.ui.refreshCounts();
   }
-  async function load() {
-    const version=++loadVersion, scope=query().toString(), page=offset, qs=new URLSearchParams(scope); qs.set('offset',page);qs.set('limit',50);
-    clearListing('Leyendo oportunidades con los filtros actuales…');
-    let listing,stats;
-    try { [listing,stats]=await Promise.all([request('/api/crm?'+qs),request('/api/crm/summary?'+scope)]); }
-    catch(error) {if(version!==loadVersion || scope!==query().toString() || page!==offset)return false;clearListing('No se pudieron leer las oportunidades. Pulsa Filtrar para reintentar.');throw error;}
-    if(version!==loadVersion || scope!==query().toString() || page!==offset)return false;
-    total=Math.max(listing.deal_total,listing.company_total);$('#crm-count').textContent=`${listing.deal_total} ${listing.deal_total===1?'oportunidad':'oportunidades'} · ${listing.company_total} ${listing.company_total===1?'empresa':'empresas'} en este filtro`;
-    $('#crm-page').textContent=total ? `Página ${Math.floor(offset/50)+1} de ${Math.ceil(total/50)}` : 'Sin registros';
-    const table=$('#crm-deals');table.replaceChildren();
-    if(!listing.deals.length){const tr=node('tr'),td=node('td',filters.elements.company_id.value?'No hay oportunidades de esta empresa con los filtros actuales.':total?'No hay más resultados en esta página.':'Añade una empresa y su primera oportunidad, o cambia los filtros.');td.colSpan=5;tr.append(td);table.append(tr);}
-    for(const row of listing.deals){const tr=node('tr');const first=node('td'),button=node('button',row.title);button.type='button';button.onclick=()=>void work(()=>edit('deal',row.id));first.append(button,node('small',row.company_name));tr.append(first,node('td',row.project||'Sin proyecto'),node('td',labels[row.stage]),node('td',`${row.amount} ${row.currency}`));const next=node('td',row.next_action||'Sin próxima acción');next.append(node('small',row.due_on||'Sin fecha'));tr.append(next);table.append(tr);}
-    const companies=$('#crm-companies');companies.replaceChildren();
-    for(const row of listing.companies){const button=node('button',row.name);button.type='button';button.onclick=()=>void work(()=>edit('company',row.id));companies.append(button);}
-    if(listing.company_total>listing.companies.length)companies.append(node('p',`Se muestran ${listing.companies.length} de ${listing.company_total} empresas. Usa los filtros o la paginación.`));
-    const summary=$('#crm-summary');summary.replaceChildren(node('p',stats.note));
-    if (stats.followups) showFollowups(stats.followups);
-    for(const [currency, values] of Object.entries(stats.currencies)){const line=node('p');line.append(node('strong',currency+' · '),node('span',`Abierto ${values.open} · Ponderado ${values.weighted} · Ganado ${values.won}`));summary.append(line);}
-    lock(busy);
+  async commit() { try { const r = await api('/api/crm/share-followup', { id: this.row.id }); toast(T('Compromiso apuntado', 'Commitment recorded'), { label: T('Abrir', 'Open'), run: () => { const a = ref(r.ref); document.body.append(a); a.click(); a.remove(); } }); } catch (error) { toast(error.message); } }
+  history() {
+    const note = area('note', '', { rows: 2, placeholder: T('Qué se ha hablado', 'What was discussed'), 'aria-label': T('Anotar una conversación', 'Record a conversation') }), source = input('source_ref', '', { placeholder: 'hoard://' }), at = input('at', '', { type: 'datetime-local' }); let attempt = null;
+    const add = btn(T('Anotar', 'Record'), async (e) => { if (!note.value.trim()) { note.focus(); return; } const f = { deal_id: this.row.id, note: note.value, source_ref: source.value.trim() }; if (at.value) { const d = new Date(at.value), z = -d.getTimezoneOffset(), p = (n) => String(Math.trunc(Math.abs(n))).padStart(2, '0'); f.observed_at = `${at.value}:00${z < 0 ? '-' : '+'}${p(z / 60)}:${p(z % 60)}`; }
+      const print = JSON.stringify(f); if (attempt?.print !== print) attempt = { print, id: crypto.randomUUID() }; const got = await busy(e.currentTarget, () => api('/api/crm/activity', { ...f, request_id: attempt.id })); if (got) await open(this.ui, this.view, this.row.id, true); }, { class: 'h-btn-s' });
+    const change = (text) => { let d; try { d = JSON.parse(text); } catch { return text; } const names = { stage: T('etapa', 'stage'), amount: T('importe', 'amount'), next_action: T('siguiente paso', 'next step'), due_on: T('fecha', 'date'), title: T('título', 'title'), probability: T('probabilidad', 'probability'), notes: T('notas', 'notes'), owner: T('responsable', 'owner'), project: T('proyecto', 'project') }; const say = (k, v) => (k === 'stage' ? STAGE[v] || v : v === '' || v == null ? T('vacío', 'empty') : Array.isArray(v) ? v.join(', ') : String(v));
+      const pairs = Object.entries(d.changes || d).map(([k, v]) => [k, Array.isArray(v) && v.length === 2 ? v : v && typeof v === 'object' && !Array.isArray(v) ? [v.before ?? v.from ?? v.old, v.after ?? v.to ?? v.new] : [undefined, v]]);
+      if (pairs.every(([, [before]]) => before === undefined || before === null)) return T('Creada', 'Created');
+      return pairs.map(([k, two]) => (k === 'company_id' ? `${T('empresa', 'company')}: ${companies.find((c) => c.id === two[1])?.name || T('otra', 'another')}` : `${names[k] || k}: ${say(k, two[0])} → ${say(k, two[1])}`)).join('\n'); };
+    return h('div.m-sec', h('h3', T('Conversaciones', 'Conversations')), h('div.m-form', { style: 'padding:0 0 12px' }, note, h('label.h-dato', h('span', T('Cuándo', 'When')), at), h('label.h-dato', h('span', T('De', 'From')), source), h('div', add)), h('ul.m-hist', (this.row.activities || []).map((a) => h('li', h('time', { datetime: a.observed_at, title: T(`Registrado ${when(a.recorded_at)}`, `Recorded ${when(a.recorded_at)}`) }, when(a.observed_at)), h(`p${a.kind === 'change' ? '.h-sub' : ''}`, a.kind === 'change' ? change(a.note) : a.note), a.source_ref ? ref(a.source_ref) : null))));
   }
-  function clearListing(text) {
-    total=0;$('#crm-count').textContent=text;$('#crm-page').textContent='';
-    $('#crm-deals').replaceChildren();$('#crm-summary').replaceChildren();$('#crm-companies').replaceChildren();
-    $('#crm-followup-groups').replaceChildren();
-    $('#crm-prev').disabled=true;$('#crm-next').disabled=true;
-  }
-  function showFollowups(followups) {
-    const words = english
-      ? {title: 'Follow-ups', overdue: 'Overdue', today: 'Today', upcoming: 'Next seven days', undated: 'No date',
-        empty: 'No open follow-ups for these filters.', more: 'Showing the first 10. Filter to see the rest.'}
-      : {title: 'Seguimientos', overdue: 'Vencidos', today: 'Hoy', upcoming: 'Próximos siete días', undated: 'Sin fecha',
-        empty: 'No hay seguimientos abiertos con estos filtros.', more: 'Se muestran los 10 primeros. Filtra para ver el resto.'};
-    $('#crm-followups').lang = english ? 'en' : 'es';
-    $('#crm-followups-title').textContent = words.title;
-    const target = $('#crm-followup-groups');
-    target.replaceChildren();
-    for (const key of ['overdue', 'today', 'upcoming', 'undated']) {
-      const {count, items} = followups[key];
-      if (!count) continue;
-      const group = node('details'), list = node('ul');
-      group.open = key === 'overdue' || key === 'today';
-      group.append(node('summary', words[key] + ' (' + count + ')'));
-      for (const row of items) {
-        const item = node('li'), open = node('button', row.title);
-        open.type = 'button';
-        open.onclick = () => void work(async () => {
-          await edit('deal', row.id);
-          editor.querySelector('[name="due_on"]').focus();
-        });
-        const details = [row.company_name, row.next_action, row.due_on].filter(Boolean).join(' · ');
-        item.append(open, node('small', details));
-        list.append(item);
-      }
-      group.append(list);
-      if (count > items.length) group.append(node('p', words.more));
-      target.append(group);
-    }
-    if (!target.childElementCount) target.append(node('p', words.empty));
-  }
-  function companyScope(company) {
-    filters.elements.company_id.value=company?.id||'';
-    $('#crm-company-scope').hidden=!company;
-    $('#crm-company-name').textContent=company?.name||'';
-    $('#crm-company-id').textContent=company?'ID: '+company.id:'';
-    offset=0;void work(load);
-  }
-  function field(form,key,label,value,type='text',options=null,required=false) {
-    const wrap=node('div'),caption=node('label',label),input=node(options?'select':type==='textarea'?'textarea':'input');
-    wrap.className='crm-field'; input.id='crm-field-'+(++fieldId); caption.htmlFor=input.id;
-    input.name=key;input.required=required;
-    if(options){for(const [id,text] of options)input.append(option(id,text));}else if(type!=='textarea'){input.type=type;input.maxLength=key==='notes'?8000:key==='document_refs'?16000:1000;}
-    input.value=value??'';if(type==='number'){input.min=0;input.max=100;input.step=1;}
-    if(type==='textarea')wrap.classList.add('crm-wide');wrap.append(caption,input);form.append(wrap);return input;
-  }
-  async function edit(kind,id=null,previous=null,arrived=false) {
-    const [row, {companies}] = await Promise.all([
-      id ? request('/api/crm/get?' + new URLSearchParams({kind, id})) : {},
-      kind === 'deal' ? request('/api/crm/companies') : {companies: []},
-    ]);
-    if (kind === 'deal' && !companies.length) throw new Error(local('Añade una empresa antes de crear una oportunidad.', 'Add a company before creating a deal.'));
-    if(previous && !previous.form.isConnected) return;
-    const pending = previous ? window.mercatorCopilot.changed(values(previous.form), previous.sent) : {};
-    const active = document.activeElement;
-    const oldActivity = previous ? editor.querySelectorAll('form')[1] : null;
-    const activityFields = oldActivity ? Object.fromEntries(new FormData(oldActivity)) : null;
-    if (activityFields && previous.activitySent) {
-      for (const [key,value] of Object.entries(previous.activitySent)) {
-        if (activityFields[key] === value) activityFields[key] = '';
-      }
-    }
-    const focus = previous && (previous.form.contains(active) || oldActivity?.contains(active))
-      ? {index: oldActivity?.contains(active) ? 1 : 0, name: active.name,
-          start: active.selectionStart, end: active.selectionEnd} : null;
-    currentKind=kind;current=row;if(!previous)activityAttempt=null;editor.replaceChildren();editor.hidden=false;
-    editor.lang = english ? 'en' : 'es';
-    const heading = node('h3', row.name || row.title ||
-      (kind === 'company' ? local('Añadir empresa', 'Add company') : local('Añadir oportunidad', 'Add deal')));
-    editor.append(heading);
-    if (row.source_ref && family) {
-      const source = node('p'), link = node('a', local('Abrir el origen', 'Open source'));
-      link.href = row.source_ref;
-      link.dataset.hoardUri = row.source_ref;
-      source.append(link);
-      source.className = 'crm-help';
-      editor.append(source);
-      family.enhance(source, {describe: false});
-    }
-    const form=node('form'),grid=node('div');grid.className='crm-fields';form.append(grid);
-    if(kind==='company'){field(grid,'name',local('Empresa','Company'),row.name,'text',null,true);field(grid,'segment',local('Segmento','Segment'),row.segment);}
-    else {field(grid,'company_id',local('Empresa','Company'),row.company_id||companies[0].id,'text',companies.map(c=>[c.id,c.name]),true);field(grid,'title',local('Oportunidad','Deal'),row.title,'text',null,true);}
-    field(grid,'project',local('Proyecto','Project'),row.project||filters.elements.project.value);field(grid,'owner',local('Responsable','Owner'),row.owner);
-    if(kind==='deal'){
-      field(grid,'stage',local('Etapa','Stage'),row.stage||'lead','text',Object.entries(labels));
-      const money=field(grid,'amount',local('Importe estimado','Estimated value'),row.amount||'0.00');money.inputMode='decimal';money.pattern='[0-9]{1,12}(\\.[0-9]{1,2})?';money.required=true;
-      const currency=field(grid,'currency',local('Moneda','Currency'),row.currency||'EUR');currency.pattern='[A-Z]{3}';currency.maxLength=3;currency.required=true;
-      field(grid,'probability',local('Probabilidad estimada por ti (%)','Your probability estimate (%)'),row.probability??0,'number',null,true);
-      field(grid,'next_action',local('Próxima acción','Next action'),row.next_action);field(grid,'due_on',local('Fecha de seguimiento','Follow-up date'),row.due_on,'date');
-      field(grid,'document_refs',local('Documentos (una referencia Atlas, Kafka o Plato por línea)','Documents (one Atlas, Kafka or Plato address per line)'),(row.document_refs||[]).join('\n'),'textarea');
-    }
-    field(grid,'people_ref',local('Contacto en People (hoard://people/…)','Contact in People (hoard://people/…)'),row.people_ref);
-    field(grid,'source_ref',local('Fuente (referencia Hoard)','Source (family address)'),row.source_ref);field(grid,'notes',local('Notas','Notes'),row.notes,'textarea');
-    const actions=node('div');actions.className='crm-actions';const save=node('button',local('Guardar','Save')),cancel=node('button',local('Cerrar editor','Close editor'));save.type='submit';save.className='primary';cancel.type='button';cancel.onclick=()=>{editor.hidden=true;editor.replaceChildren();};actions.append(save,cancel);
-    if(kind==='company'&&id){const related=node('button',local('Ver sus oportunidades','View company deals'));related.type='button';related.onclick=()=>companyScope({id:row.id,name:row.name});actions.append(related);}
-    if (id && row.ref && family) actions.append(family.copyButton(row.ref));
-    if (kind === 'deal' && id && row.next_action && family) {
-      const button = node('button', english ? 'Record saved action as a commitment' : 'Anotar la acción guardada como compromiso');
-      const status = node('p');
-      status.lang = button.lang = family.language;
-      status.setAttribute('role', 'status');
-      button.type = 'button';
-      button.onclick = async () => {
-        button.disabled = true;
-        status.textContent = english ? 'Recording commitment…' : 'Anotando compromiso…';
-        try {
-          const result = await request('/api/crm/share-followup', {id});
-          const link = node('a', english ? 'Open commitment in People' : 'Abrir compromiso en People');
-          link.href = result.ref;
-          link.dataset.hoardUri = result.ref;
-          status.replaceChildren(link);
-          family.enhance(status, {describe: false});
-        } catch {
-          status.textContent = english ? 'Could not record the commitment. Try again.' : 'No se ha podido anotar el compromiso. Reintenta.';
-        } finally {
-          button.disabled = false;
-        }
-      };
-      actions.append(button, status);
-    }
-    form.append(actions);
-    formBaseline = values(form);
-    for (const [key,value] of Object.entries(pending)) {
-      const input = form.elements.namedItem(key);
-      if(input) input.value = Array.isArray(value) ? value.join('\n') : value;
-    }
-    form.onsubmit=e=>{e.preventDefault();void work(async()=>{
-      const payload=values(form);
-      const savedKind=currentKind;
-      const result=current.id
-        ? await request('/api/crm/patch', {kind:currentKind,id:current.id,
-            fields:window.mercatorCopilot.changed(payload,formBaseline)})
-        : await request('/api/crm/'+currentKind,payload);
-      await load();await edit(savedKind,result[savedKind].id,{form,sent:payload});
-    });};editor.append(form);
-    if(kind==='deal'&&id){
-      editor.append(node('h3',local('Interacciones e historial','Interactions and history')));
-      const noteForm=node('form'),note=field(noteForm,'note',local('Anotar una interacción real','Record an interaction'),'', 'textarea',null,true);
-      field(noteForm,'source_ref',local('Fuente de la interacción (referencia Hoard)','Interaction source (family address)'),'');
-      const observed=field(noteForm,'observed_at',local('Fecha real de la interacción (ISO con zona, opcional)','When it happened (ISO with timezone, optional)'),'');
-      observed.placeholder='2026-10-01T09:30:00-03:00';
-      const dateHelp=node('p',local('Si dejas el campo vacío, se usa la hora de guardado. Para indicar otra fecha, incluye la hora y la zona.',
-        'Leave blank to use the time saved. To enter a different date, include the time and timezone.'));
-      dateHelp.className='crm-help';dateHelp.id=observed.id+'-help';observed.setAttribute('aria-describedby',dateHelp.id);noteForm.append(dateHelp);
-      const add=node('button',local('Guardar interacción','Save interaction'));add.type='submit';noteForm.append(add);
-      if(activityFields) for(const [key,value] of Object.entries(activityFields)) {
-        const input=noteForm.elements.namedItem(key);if(input) input.value=value;
-      }
-      noteForm.onsubmit=e=>{e.preventDefault();void work(async()=>{
-        const sent=Object.fromEntries(new FormData(noteForm)), fields={...sent};
-        if(!fields.observed_at)delete fields.observed_at;
-        const fingerprint=JSON.stringify({deal_id:id,...fields});
-        if(activityAttempt?.fingerprint!==fingerprint)activityAttempt={fingerprint,id:crypto.randomUUID()};
-        const baseline={...formBaseline};
-        await request('/api/crm/activity',{deal_id:id,...fields,request_id:activityAttempt.id});
-        await edit('deal',id,{form,sent:baseline,activitySent:sent});
-        activityAttempt=null;
-      });};editor.append(noteForm);
-      const orderHelp=node('p',local('Hasta 200 actividades, ordenadas por fecha de registro. La exportación JSON incluye el historial completo.',
-        'Up to 200 activities, ordered by when they were recorded. JSON export includes the full history.'));orderHelp.className='crm-help';editor.append(orderHelp);
-      const history=node('ul');history.className='crm-history';
-      for(const activity of row.activities||[]){
-        const li=node('li'),dates=node('dl');dates.className='crm-activity-dates';
-        for(const [label,value] of [[local('Ocurrió','Occurred'),activity.observed_at],[local('Registrado','Recorded'),activity.recorded_at]]){
-          const group=node('div'),definition=node('dd'),time=node('time',new Date(value).toLocaleString(local('es-ES','en-GB'),{timeZoneName:'short'}));
-          time.dateTime=value;definition.append(time,node('code',value));group.append(node('dt',label),definition);dates.append(group);
-        }
-        li.append(dates);
-        if(activity.kind==='change'){const details=node('details');details.append(node('summary',local('Cambio registrado','Recorded change')),node('pre',JSON.stringify(JSON.parse(activity.note),null,2)));li.append(details);}else li.append(node('p',activity.note),node('small',activity.source_ref));history.append(li);
-      }editor.append(history);
-      // «Family links»: the source references of the activity open in the app that owns them.
-      family?.enhance(history, {describe: false});
-    }
-    if(focus) {
-      const input=editor.querySelectorAll('form')[focus.index]?.elements.namedItem(focus.name);
-      input?.focus();
-      if(input && typeof focus.start==='number') input.setSelectionRange(focus.start,focus.end);
-    } else if (arrived && family) family.arrive(heading, row.name || row.title);
-    else if (!previous) grid.querySelector('input,select')?.focus();
-    lock(busy);
-  }
-  filters.onsubmit=e=>{e.preventDefault();offset=0;void work(load);};
-  filters.addEventListener('input',()=>{loadVersion++;clearListing('Filtros pendientes de aplicar');message.textContent='Pulsa Filtrar para aplicar los cambios.';});
-  $('#crm-all-companies').onclick=()=>companyScope(null);
-  $('#crm-new-company').onclick=()=>void work(()=>edit('company'));
-  $('#crm-new-deal').onclick=()=>void work(()=>edit('deal'));
-  $('#crm-prev').onclick=()=>{offset=Math.max(0,offset-50);void work(load);};
-  $('#crm-next').onclick=()=>{offset+=50;void work(load);};
-  for(const format of ['json','csv'])$('#crm-export-'+format).onclick=()=>void work(async()=>{const data=await request('/api/crm/export?'+query());const payload=format==='csv'?'\ufeff'+data.csv:JSON.stringify(data,null,2),url=URL.createObjectURL(new Blob([payload],{type:format==='csv'?'text/csv;charset=utf-8':'application/json'})),a=node('a');a.href=url;a.download='mercator-crm.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-  const linked = new URLSearchParams(location.search || '').get('crm')?.match(/^(company|deal)-([a-f0-9]{32})$/);
-  if (!linked) void work(load);
-  else void work(async () => {
-    try {
-      await edit(linked[1], linked[2], null, true);
-    } catch (error) {
-      if (error.message !== 'Registro CRM no encontrado' || !family) throw error;
-      editor.hidden = false;
-      const heading = node('h3', family.words('missing')), list = node('button', family.words('list'));
-      heading.lang = list.lang = family.language;
-      heading.tabIndex = -1;
-      list.type = 'button';
-      list.onclick = () => {
-        editor.hidden = true;
-        history.replaceState(null, '', '#crm');
-        $('#crm-new-company').focus();
-      };
-      editor.replaceChildren(heading, list);
-      heading.focus();
-    }
-    await load();
-  });
-})();
+}
+export const context = async () => ({ active_objects: record?.row.id && record.form.isConnected ? [{ kind: `crm-${record.kind}`, object_id: record.row.id, title: record.row.name || record.row.title }] : [], view: { filters: Object.fromEntries(query()), editor: record?.form.isConnected ? { kind: `crm-${record.kind}`, object_id: record.row.id || null, dirty: record.dirty(), fields: record.changed() } : null } });

@@ -1,67 +1,63 @@
 # Mercator's Hoard
 
-Panel local que sigue el uso de WatchHoard y BookHoard, las fichas y ventas de Cults, las publicaciones y sus métricas, el alojamiento local de webs, la analítica web y un pequeño CRM de empresas y oportunidades.
+Prepara, publica y vende lo que uno hace: lanzamientos con sus fotos, ficha, precio y archivos, calendario de publicaciones con sus resultados, catálogo, ventas, páginas con formulario de encargo, clientes y visitas.
 
 [Read in English](README.md)
 
 ## Qué es
 
-Mercator reúne las cifras de los proyectos en un panel local. Por defecto, guarda los registros y el historial en `data/mercator.sqlite3` y consulta los servicios configurados para obtener métricas. El panel y la página de publicación están en castellano. La gestión de webs está disponible en castellano e inglés.
+Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo sale a internet para leer las cifras de los servicios que configures. No publica en ninguna red ni tienda: prepara lo que vas a subir y lleva la cuenta de lo que pasa después. La interfaz es una sola, en castellano e inglés, con tema claro y oscuro, y cabe en un móvil.
 
 ## Qué hace
 
-**Proyectos activos**
-- Al arrancar y cada seis horas consulta, para WatchHoard y BookHoard, el total de usuarios de Auth y las altas de los últimos 30 días en Supabase, y las peticiones y errores de los Workers durante los últimos siete días en Cloudflare. **Actualizar datos** adelanta la consulta. Cada fuente muestra su estado y la fecha de lectura cuando está disponible. Si falla una fuente, sus cifras se muestran con un guion.
+**Lanzamientos** (`/#lanzamientos`)
+- Reúne en una mesa todo lo que hace falta para sacar algo a la venta: fotos y vídeos en orden, archivos que se venden, título, descripción, etiquetas, precio y publicaciones. Se empieza desde un producto del catálogo, una cosa de otra app, un archivo o un título.
+- Dice qué falta (archivo, fotos, portada, descripción, etiquetas, precio, publicaciones con fecha) y lleva al sitio donde se arregla.
+- Enseña cómo queda la portada recortada a 16:9 y 4:5 y cuánto pierde. Las fotos se ordenan arrastrando o con Alt y las flechas.
+- Calcula lo que queda por venta con la comisión, el material, las horas y otros gastos, y desde qué precio se cubren.
+- **Planear** escribe una publicación por red, con su texto, su foto y su fecha. **Hacer página** crea una página local con las fotos, el precio y un formulario de encargo. **Preparar ZIP** deja las fotos numeradas, los archivos y la ficha en un paquete listo para subir.
+- Trae las fotos, renders y textos relacionados que encuentra en las otras apps.
+- Una propuesta de cambio de otra app o del modelo se ve sobre la propia ficha y se acepta o se descarta ahí.
 
-**Ventas de Cults**
-- Importa un CSV de ventas exportado de Cults y asigna las columnas de fecha, producto e ingreso. La moneda y el ID de venta son opcionales. Mercator usa EUR si la columna de moneda no está asignada o la celda está vacía. Si la celda contiene solo espacios en blanco, se rechaza la importación. Admite coma, punto y coma y tabulador como separadores. Reimportar el mismo fichero no duplica las ventas.
-- Importes y fechas siguen las reglas de la familia (`1.234,56`, `1,234.56`, `(12.00)`, `28/09/2026`, `2026-09-28`, `Sep 14, 2026`...). El separador decimal se deduce de la columna y se reintenta por celda si falla. Las fechas requieren año.
-- Los ingresos se muestran por moneda. Las monedas nunca se suman y el ingreso no se presenta como beneficio.
-- **Ver lote importado** / **Ver último lote** muestran las ventas añadidas por una importación: origen, hora, filas procesadas, ventas añadidas e importes por moneda, 50 líneas por página. Consultar nunca vuelve a importar.
+**Publicaciones** (`/#publicaciones`, también `/publicacion`)
+- Mes, semana, tablero, lista y resultados. Arrastrar una publicación a otro día la cambia de fecha; arrastrarla a otra columna, de estado; las dos cosas se deshacen. Una cosa de otra app soltada en un día se convierte en su borrador.
+- La lista agrupa las atrasadas, las de los próximos siete días, las que no tienen fecha y las publicadas.
+- Cada publicación guarda red (Instagram Reel o post, TikTok, YouTube Short o vídeo, X, Cults3D, otra), estado, fecha, título, texto, etiquetas, archivo, enlace y notas, con el límite de caracteres de su red. **Ya está publicada** apunta el enlace y la hora: el contenido se sube aparte.
+- **Proponer textos** pide hasta tres al modelo local. **Escribir otra a partir de esta** copia el contenido sin fechas, enlace ni resultados. **Guardar en la memoria** comparte su ficha con la memoria central.
+- **Resultados**: lecturas a mano o por CSV (formatos de YouTube Studio, Instagram y TikTok reconocidos, columnas editables), evolución, comparación de dos momentos con la versión de la pieza que estaba en vigor, totales por red y mejores días y horas. Un dato ausente queda vacío y las monedas no se mezclan.
+- **Origen**: de qué pieza sale, sus versiones, los hallazgos que llegan de otras apps y las lecturas mandadas a analizar, con su comprobación de entrega.
+- **Descargar programadas (.ics)** lleva a tu agenda lo que se ve. Véase [docs/calendar-export.md](docs/calendar-export.md).
 
-**Catálogo de productos**
-- Lee las carpetas de producto y sus ficheros `cults3d.json` sin modificarlos. Indica `MERCATOR_PRODUCTS_DIR` en el entorno o en `.env` para elegir la carpeta del catálogo.
-- Busca por título o ID local y filtra por todos, fichas sin etiquetas, o sin ficha / formato dañado, en páginas nativas de 50. Son indicadores locales de ficheros, no prueba de publicación.
-- **Comparar portada** muestra una vista local de escritorio (16:9) y otra de móvil (4:5). Revisa el área que queda fuera al centrar el recorte y alterna con la foto completa. La vista respeta el orden de los nombres locales de `images` o `photos` en `cults3d.json`. Sin lista usa el orden alfabético de la carpeta. Comprueba hasta 24 PNG, JPEG o WebP de hasta 12 MiB y 50 megapíxeles cada uno, señala fotos no disponibles y conserva el enlace de producto. No publica ni reescribe la ficha.
-- `catalog_from_vulcan` pide a Vulcan su catálogo de fichas y lo incorpora (requiere Vulcan en marcha).
+**Catálogo** (`/#catalogo`)
+- Lee las carpetas de producto (`MERCATOR_PRODUCTS_DIR`) y sus `cults3d.json` sin modificarlos. Filtra por texto, sin etiquetas y sin ficha.
+- Compara cada foto en portada de ordenador (16:9) y de móvil (4:5), llena o entera. Admite hasta 24 PNG, JPEG o WebP de 12 MiB y 50 megapíxeles, y señala las que no puede enseñar.
+- **Traer de Vulcan** incorpora su catálogo de fichas. **Preparar su venta** abre un lanzamiento con el producto.
 
-**Publicación** (`/publicacion`)
-- Los borradores recibidos de otras aplicaciones conservan el material y su revisión creativa. En **Origen y revisiones** puedes abrir ambos y seguir editando el texto en Mercator.
-- Vincula las revisiones con su fecha de inicio. **Abrir métricas** lleva a la gráfica y la comparación indica qué revisión estaba vigente en cada lectura.
-- **Copiar dirección de la comparación** guarda las dos fechas seleccionadas en un enlace de familia que abre la comparación directamente.
-- Los hallazgos que llegan de otras aplicaciones conservan el periodo, la gráfica, la figura y la revisión exacta de las filas. Cada hallazgo tiene una dirección directa dentro de la publicación.
-- **Enviar lecturas a análisis** registra las métricas y sus revisiones creativas en una tabla del proyecto y las envía a Nightingale. Envía las dos lecturas mostradas y las intermedias desde la comparación, con el editor abierto. La publicación enlaza el conjunto confirmado e indica sus fechas y el número de filas.
-- **Entregas de análisis** muestra las tablas guardadas y enlaza los conjuntos confirmados. Usa **Comprobar entrega** para recuperar un resultado pendiente con su tabla original aunque hayas añadido lecturas.
-- **Cola de publicaciones** reúne las programadas atrasadas, las próximas de siete días y las ideas y borradores sin programar. Muestra los recuentos y permite abrir cada ficha directamente.
-- **Guardar en la memoria central** comparte la ficha de una publicación programada o publicada con título, estado, plataforma, fechas y dirección de origen. El resultado distingue el guardado del envío pendiente.
-- En **Desde un medio** puedes buscar material de otras aplicaciones en la memoria central, abrir el origen y usar el resultado para crear o recuperar su publicación.
-- Registra la plataforma (Instagram Reel/post, TikTok, YouTube Short/vídeo, X, Cults3D, otra), el título, el texto, los hashtags, la referencia al medio, el estado (idea, borrador, programada, publicada, archivada), las fechas, la URL y las notas. Las referencias como `hoard://lumiere/render/<id>`, `hoard://prospero/production/<id>` y `hoard://vulcan/model/<id>` se muestran como texto. Para ver una vista previa, guarda la publicación con la ruta absoluta de una imagen o un vídeo local compatible.
-- Calendario semanal o mensual y tablero por estado, con contador de caracteres por plataforma y botón para copiar el texto. Programar o **Marcar publicada** actualiza el registro local. Publica el contenido por separado en la plataforma.
-- **Desde un medio** crea o localiza el borrador de una referencia (si ya existe uno no archivado se devuelve sin cambios). **Usar como base** abre un borrador nuevo y editable a partir de una publicación guardada sin arrastrar fechas, URL ni métricas.
-- **Descargar programadas (.ics)** exporta a tu agenda las publicaciones programadas del calendario visible y de los filtros; no sincroniza ni publica. Véase [docs/calendar-export.md](docs/calendar-export.md).
-- Métricas: añade capturas a mano (visualizaciones, me gusta, comentarios, compartidos, guardados, ventas, ingresos) o importa un CSV por plataforma con asignación de columnas editable (los preajustes de YouTube Studio, Instagram y TikTok son heurísticos: revisa la asignación). Gráficas por publicación, totales por plataforma y mejores días y horas para publicar.
-- **Comparar crecimiento**: compara la última captura completa en o antes de dos fechas (o de la primera a la última), con lecturas reales, cambios con signo y porcentajes. Los valores ausentes quedan vacíos, una base cero no tiene porcentaje y las monedas distintas se explican. Son cambios entre observaciones guardadas, no analítica en vivo de la plataforma ni beneficio.
-- **Sugerir texto** pide hasta tres propuestas. Requiere el cliente HTTP opcional que usa la biblioteca compartida y un modelo de lenguaje que ya esté accesible.
+**Ventas** (`/#ventas`)
+- Importa el CSV de la tienda asignando fecha, producto e importe; la moneda y el pedido son opcionales (sin moneda, EUR). Entiende coma, punto y coma y tabulador, `1.234,56`, `1,234.56`, `28/09/2026`, `Sep 14, 2026`… Repetir el mismo archivo no duplica ventas.
+- Ingresos por mes y por producto, por moneda y sin sumarlas entre sí. Cada importación se puede abrir y quitar.
 
-**Webs** (`/websites`)
-- En **Formularios** puedes ver pendientes o tratados, marcar un envío como tratado y volver a dejarlo pendiente. La clasificación conserva el contenido original del envío.
-- **Crear o abrir oportunidad** lleva un envío a Clientes. Elige la empresa y Mercator abre la oportunidad con el contenido y la dirección del formulario. Si ese envío ya tiene una oportunidad, se abre la existente.
-- Publica una carpeta o un ZIP local en una dirección fija de bucle local, con un servidor Python incluido opcional. Al publicar, **Arrancar Mercator con el Hub** solicita al Hub que habilite el arranque de Mercator. Webs muestra si Mercator arranca con el Hub o bajo demanda, o si el arranque con el Hub está en pausa o sin confirmar. Mercator recupera las webs activas al arrancar.
-- Usa el mismo identificador para actualizar el paquete en su dirección actual. Puedes despublicar o deshacer el último cambio y conservar el buzón de formularios de la web.
-- Los agentes pueden declarar una ruta POST para el formulario de una web estática, cotejar un envío sintético con el buzón y deshacer la prueba. También pueden exportar la revisión actual como ZIP y comprobar su huella con el SHA-256 devuelto.
+**Páginas y formularios** (`/#webs`, `/#formularios`, también `/websites`)
+- Publica una carpeta o un ZIP en una dirección fija de este equipo, con servidor Python propio si lo trae. El mismo nombre corto la pone al día; se puede retirar y deshacer el último cambio sin perder sus formularios. Mercator vuelve a levantar las páginas activas al arrancar.
+- Los envíos de todas las páginas llegan a un solo buzón: pendientes, tratados o todos. **Pasar a oportunidad** crea la oportunidad con el mensaje, o abre la que ya tenía.
+- Los agentes pueden probar un formulario con un envío sintético, deshacer la prueba y exportar la página como ZIP con su huella.
 - [Formatos de paquete, formulario y destinos públicos](docs/website-publishing.md).
 
-**Analítica web**
-- Al entrar en **Analítica web** se carga el historial del proyecto con la comparación más reciente. Puedes elegir otro par de capturas del mismo proyecto, sitio, origen y consulta. La comparación muestra los periodos y el cambio por dimensión. Un valor ausente se muestra como «Sin dato». La API y las herramientas `plausible_history` y `plausible_compare` consultan las mismas capturas.
-- Consulta la API Stats v2 de Plausible y guarda la consulta exacta, la respuesta, el origen y la hora. La API admite periodos relativos o un intervalo explícito (**Personalizado**), métricas, dimensiones, filtros anidados, orden y hasta 1000 filas por página. Las capturas guardadas se pueden exportar a JSON o volver a consultar con su consulta completa contra el origen configurado en ese momento. Los periodos relativos se evalúan de nuevo y las fechas fijas se conservan. Configura `PLAUSIBLE_API_KEY` en el entorno del servidor y, si procede, `PLAUSIBLE_URL` (por defecto `https://plausible.io`; los orígenes personalizados usan HTTPS o HTTP de bucle local). Mercator no instala scripts de seguimiento.
+**Proyectos** (`/#proyectos`)
+- Cuentas y altas de 30 días en Supabase, y peticiones y errores de siete días en Cloudflare, para WatchHoard y BookHoard. Se lee al arrancar, cada seis horas y con **Leer ahora**. Cada fuente dice si está conectada y cuándo se leyó; si falla, su cifra queda vacía.
 
-**Clientes (CRM)**
-- **Seguimientos** agrupa las oportunidades abiertas vencidas, de hoy, de los próximos siete días y sin fecha. Los filtros de Clientes delimitan los grupos. Pulsa una oportunidad para saltar a su fecha de seguimiento.
-- **Anotar la acción guardada como compromiso** crea el compromiso en People con la fecha y el contacto si figuran en la oportunidad. Al terminar puedes abrir el compromiso desde el resultado.
-- Empresas y oportunidades (etapas: lead, qualified, proposal, negotiation, won, lost, archived) de encargos de IA, desarrollo y 3D, con proyecto, responsable y referencias; filtro por proyecto, responsable, etapa y texto. **Ver sus oportunidades** limita lista, resumen y exportaciones a una empresa.
-- Historial de interacciones por oportunidad: una fecha/hora ISO opcional con zona explícita se guarda como `observed_at`, aparte de la hora de registro. Anota una interacción que ocurrió; no envía nada.
-- Resumen por etapa y moneda (estimaciones del responsable; ganado no es cobrado) y exportación JSON/CSV. Una oportunidad abierta con fecha de seguimiento aparece en la agenda familiar con su próxima acción o su título.
-- Los formularios guardan solo los campos cambiados, así que los cambios simultáneos de un agente en otros campos se conservan.
+**Visitas** (`/#analitica`)
+- Consulta la API Stats v2 de Plausible y guarda la consulta exacta, la respuesta, el origen y la hora: total, por día, página, procedencia o país, en periodos relativos o entre dos fechas. Compara dos consultas guardadas, las repite y las guarda en JSON. Los agentes pueden usar además filtros anidados, orden y hasta 1000 filas por página.
+- Configura `PLAUSIBLE_API_KEY` en el entorno del servidor y, si procede, `PLAUSIBLE_URL` (por defecto `https://plausible.io`; los orígenes propios usan HTTPS o HTTP de bucle local). Mercator no instala scripts de seguimiento.
+
+**Clientes** (`/#crm`, `/#empresas`)
+- Oportunidades agrupadas por su siguiente paso: vencidas, hoy, próximos siete días, más adelante, sin fecha y cerradas. Se filtran por texto, etapa, proyecto, responsable y empresa, y la barra de abajo lleva lo abierto, lo ponderado y lo ganado por moneda (estimaciones; ganado no es cobrado).
+- Cada una guarda empresa, etapa, importe, probabilidad, siguiente paso, documentos y notas, y su historial de conversaciones y cambios. La fecha de una conversación se guarda aparte de la de registro.
+- **Apuntar el paso como compromiso** lo crea en People con su fecha y contacto. Exporta a CSV y JSON. Un seguimiento con fecha aparece en la agenda de la familia.
+- Se guardan solo los campos cambiados, así que lo que un agente toque a la vez en otros se conserva.
+
+**En toda la app**
+- Ctrl K busca y hace: abre cualquier cosa, prepara un lanzamiento, escribe una publicación o ejecuta una acción sobre lo elegido. Espacio enseña un vistazo. Todo se arrastra a la bandeja y a las otras apps.
 
 ## Cómo arrancarlo
 
@@ -82,6 +78,7 @@ El bloque `x-knowledge` del manifiesto dice a la memoria central de la familia q
 El puente stdio `python mcp_server.py` requiere `pip install -r requirements.txt`. Reenvía las llamadas a las herramientas de Mercator al servidor HTTP local y arranca `python -m mercator` si el servidor está caído, salvo que se configure `MERCATOR_BRIDGE_AUTOSTART=0`. `MERCATOR_URL` sustituye la dirección que el puente obtiene de `MERCATOR_PORT`. El puente usa `MERCATOR_TOKEN` si se indica y, en su defecto, el fichero elegido con `MERCATOR_TOKEN_FILE` o el token de `MERCATOR_DATA_DIR`.
 
 Herramientas por grupos:
+- Lanzamientos: `launch_list`, `launch_get`, `launch_create`, `launch_update`, `launch_add`, `launch_remove_file`, `launch_order_files`, `launch_nearby`, `launch_plan_posts`, `launch_page`, `launch_package`.
 - Catálogo y ventas: `mercator_catalog`, `mercator_catalog_preview`, `mercator_sales`, `sales_batch_get`, `catalog_from_vulcan`.
 - Publicación: `posts_list`, `post_get`, `post_upsert`, `post_schedule`, `post_publish`, `post_draft_from_media`, `post_caption_suggest`, `post_metrics_add`, `post_metrics_compare`, `posts_stats`, `posts_calendar_export`.
 - Webs: `website_publish`, `website_status`, `website_form_check`, `website_form_check_undo`, `website_submissions`, `website_export`, `website_export_undo`, `website_unpublish`, `website_undo`.
@@ -92,15 +89,17 @@ Las respuestas grandes para agentes se pueden recortar a unos 20 000 bytes. El c
 
 Los eventos incluyen `mercator.post.scheduled`, `mercator.post.published`, `mercator.post.drafted` y `mercator.sales.imported` (incluye `batch` cuando se añaden ventas). `GET /api/family/agenda` usa el mismo token bearer e incluye las publicaciones programadas (`publish`) y los seguimientos con fecha de las oportunidades abiertas (`followup`).
 
-**Materiales.** Las publicaciones, los productos, las webs, los envíos de formulario, los clientes, las oportunidades y los lotes de ventas se listan, se ven y se exportan para el resto de la familia (`GET /api/family/things`, `/api/family/things/preview`, `/api/family/material`). Una foto, un vídeo, un texto o un enlace de cualquier app se convierte en un borrador con su propia copia del archivo (`post_from_material`, `post_attach_media`); una tabla de ventas, en un lote que se puede deshacer (`sales_import_csv`, `sales_batch_undo`); una página se sirve en una dirección local (`website_from_material`); un contacto pasa a ser una empresa y un mensaje entra en una oportunidad (`crm_company_from_contact`, `crm_text_add`). Nada sale de este equipo.
+**Materiales.** Los lanzamientos, las publicaciones, los productos, las webs, los envíos de formulario, los clientes, las oportunidades y los lotes de ventas se listan, se ven y se exportan para el resto de la familia (`GET /api/family/things`, `/api/family/things/preview`, `/api/family/material`). Una foto, un vídeo, un texto o un enlace de cualquier app se convierte en un borrador con su propia copia del archivo (`post_from_material`, `post_attach_media`); una tabla de ventas, en un lote que se puede deshacer (`sales_import_csv`, `sales_batch_undo`); una página se sirve en una dirección local (`website_from_material`); un contacto pasa a ser una empresa y un mensaje entra en una oportunidad (`crm_company_from_contact`, `crm_text_add`). Nada sale de este equipo.
 
-**Abrir por URI.** El manifiesto declara direcciones para publicaciones, empresas, oportunidades, webs y lotes de ventas. Cada enlace llega al registro, con foco y una acción para copiar su dirección. Los seguimientos de la agenda llevan a su oportunidad.
+**Propuestas.** Las publicaciones, los lanzamientos y las fichas de clientes aceptan cambios propuestos por otras apps o por el modelo (`post_upsert`, `post_schedule`, `launch_update`, `crm_patch` ensayados): se ven en su sitio y no se escribe nada hasta aceptarlos (`/api/family/proposals`).
 
-**Relacionado en la familia.** La ficha de lectura de una publicación programada o publicada muestra los elementos relacionados. El servidor busca en todas las esferas usando solo el título guardado. La ficha muestra el proyecto o la esfera de cada coincidencia de otras aplicaciones. Con `MERCATOR_KNOWLEDGE_BACKEND=shadow`, las lecturas de publicaciones comprueban en segundo plano si existe una ficha en la memoria central. La ficha de Mercator sigue siendo el origen y `/api/health` indica el último resultado de la comprobación.
+**Abrir por URI.** El manifiesto declara direcciones para lanzamientos, productos, publicaciones, empresas, oportunidades, webs y lotes de ventas. Cada enlace llega al registro, con foco y una acción para copiar su dirección. Los seguimientos de la agenda llevan a su oportunidad.
+
+**Relacionado en la familia.** La ficha de una publicación programada o publicada muestra los elementos relacionados. El servidor busca en todas las esferas usando solo el título guardado. La ficha muestra el proyecto o la esfera de cada coincidencia de otras aplicaciones. Con `MERCATOR_KNOWLEDGE_BACKEND=shadow`, las lecturas de publicaciones comprueban en segundo plano si existe una ficha en la memoria central. La ficha de Mercator sigue siendo el origen y `/api/health` indica el último resultado de la comprobación.
 
 **Enlaces de la familia.** Una referencia `hoard://` mostrada como texto se convierte en un enlace que abre el elemento en la aplicación que lo guarda: la referencia del medio de una publicación y la referencia de origen de una actividad del CRM. La etiqueta pide a la memoria central el título de esa única URI (`GET /api/family/open/describe`); la apertura pasa por el Hub. Rutas: `GET /api/family/related`, `GET /api/family/related/open`, `GET` y `POST /api/family/open`, `GET /api/family/open/describe` y los dos scripts (`/api/family/related.js`, `/api/family/uri-links.js`), todas tras la misma protección de peticiones que el resto de la API (`mercator_links.py`).
 
-**Consultar desde Faustus.** El icono de Faustus abre el copiloto compartido en el panel, en Publicación y en Webs. En el panel y en Publicación, el copiloto recibe la vista actual y, cuando están disponibles, los identificadores de los registros y los campos sin guardar. Al terminar un turno se actualizan las listas y las métricas guardadas y se conservan los cambios abiertos. Faustus conserva los chats, los borradores, las llamadas al modelo y las herramientas. Mercator guarda un identificador estable del copiloto en `data/copilot-space-id` por defecto. Véase [docs/copilot.md](docs/copilot.md).
+**Consultar desde Faustus.** El icono de Faustus abre el copiloto compartido en cualquier sección. Recibe la vista actual y, cuando están disponibles, los identificadores de los registros y los campos sin guardar. Al terminar un turno se actualizan las listas y las métricas guardadas y se conservan los cambios abiertos. Faustus conserva los chats, los borradores, las llamadas al modelo y las herramientas. Mercator guarda un identificador estable del copiloto en `data/copilot-space-id` por defecto. Véase [docs/copilot.md](docs/copilot.md).
 
 **Skills.** El manifiesto solicita `catalogue-and-sales-metrics`, `measured-improvement` y `deployment-patterns` a la biblioteca de la familia. Cuando hay skills disponibles en la colección local, el puente stdio añade `skills_list`, `skill_read`, `skills_library` y `skills_assign`. Usa `HOARD_SKILLS=0` para desactivar estas herramientas del puente.
 
@@ -112,8 +111,10 @@ Los eventos incluyen `mercator.post.scheduled`, `mercator.post.published`, `merc
 | `agent_tools.py`, `mcp_server.py` | herramientas y puente stdio |
 | `crm.py`, `publishing.py`, `post_csv.py`, `calendar_export.py`, `cults_catalog.py`, `plausible_stats.py` | CRM, publicación, importación CSV, exportación de calendario, catálogo, Plausible |
 | `website_publishing.py`, `website_forms.py` | alojamiento local y buzón de formularios |
+| `launches.py` | lanzamientos: ficha, precio, plan, página y paquete |
+| `mercator_materials.py`, `mercator_proposals.py` | materiales y propuestas de la familia |
 | `hoard_link/` | biblioteca compartida de la familia y su [licencia](hoard_link/LICENSE) |
-| `static/` | interfaz web |
+| `static/` | interfaz: `shell.js` (marco y direcciones), `ui.js` (piezas comunes) y un módulo por sección |
 | `docs/` | referencias de exportación de calendario, publicación web y copiloto |
 | `tests/` | pruebas de Python y JS |
 | `data/` | base SQLite, token, espacio del copiloto (no versionado) |

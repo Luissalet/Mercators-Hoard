@@ -523,21 +523,11 @@ def background_refresh(stop: threading.Event) -> None:
 
 
 STATIC_FILES = {
-    "/catalog-preview.js": ("catalog-preview.js", "text/javascript; charset=utf-8"),
-    "/campaign.js": ("campaign.js", "text/javascript; charset=utf-8"),
-    "/copilot-context.js": ("copilot-context.js", "text/javascript; charset=utf-8"),
-    "/family-view.js": ("family-view.js", "text/javascript; charset=utf-8"),
-    "/crm.js": ("crm.js", "text/javascript; charset=utf-8"),
-    "/crm.css": ("crm.css", "text/css; charset=utf-8"),
-    "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
-    "/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
-    "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8"),
-    "/publicacion": ("publicacion.html", "text/html; charset=utf-8"), "/publicacion.html": ("publicacion.html", "text/html; charset=utf-8"),
-    "/publicacion.js": ("publicacion.js", "text/javascript; charset=utf-8"), "/publicacion.css": ("publicacion.css", "text/css; charset=utf-8"),
-    "/websites": ("websites.html", "text/html; charset=utf-8"),
-    "/websites.js": ("websites.js", "text/javascript; charset=utf-8"),
-    "/websites.css": ("websites.css", "text/css; charset=utf-8"),
-    "/publication-draft.js": ("publication-draft.js", "text/javascript; charset=utf-8"),
+    # One interface: the addresses of the former pages open the same section of it.
+    **{path: ("index.html", "text/html; charset=utf-8") for path in ("/", "/index.html", "/publicacion", "/publicacion.html", "/websites")},
+    "/mercator.css": ("mercator.css", "text/css; charset=utf-8"),
+    **{f"/{name}.js": (f"{name}.js", "text/javascript; charset=utf-8") for name in (
+        "theme", "ui", "shell", "launches", "posts", "catalog", "sales", "crm", "sites", "visits", "projects")},
 }
 MAX_BODY = 5_000_000
 
@@ -597,7 +587,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' http://127.0.0.1:*")
         self.send_header("Content-Length", str(len(body)))
         for name, value in (extra_headers or {}).items():
             self.send_header(name, value)
@@ -1013,7 +1003,7 @@ class Handler(BaseHTTPRequestHandler):
                            "/api/posts/campaign/check-delivery": "post_campaign_check_delivery"}
         if path in campaign_routes:
             return self._post_website(campaign_routes[path])
-        routes = {"/api/refresh", "/api/sales/import", "/api/posts", "/api/posts/delete", "/api/posts/schedule", "/api/posts/publish",
+        routes = {"/api/refresh", "/api/sales/import", "/api/sales/undo", "/api/posts", "/api/posts/delete", "/api/posts/schedule", "/api/posts/publish",
                   "/api/posts/metrics", "/api/posts/metrics/compare", "/api/posts/from-media", "/api/posts/share-card",
                   "/api/posts/import/preview", "/api/posts/import", "/api/posts/caption", "/api/catalog/from-vulcan", "/api/analytics/query",
                   "/api/crm/company", "/api/crm/deal", "/api/crm/activity", "/api/crm/patch", "/api/crm/share-followup"}
@@ -1028,6 +1018,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = refresh()
             elif path == "/api/sales/import":
                 result = import_sales_batch(body.get("csv", ""), body.get("columns", {}))
+            elif path == "/api/sales/undo":
+                result = sales_batch_undo(str(body.get("batch") or ""))
             elif path == "/api/posts":
                 result = agent_tools.call_tool("post_upsert", body, cap=False)
             elif path == "/api/posts/from-media":
