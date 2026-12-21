@@ -87,6 +87,7 @@
     ]
   },
   "x-family": {
+    "hosted": {"sleep": false},
     "link_check": {
       "health_tool": "mercator_link_health"
     },
