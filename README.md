@@ -61,7 +61,15 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 
 ## How to run it
 
-Run `python mercator.py` from the project directory and open [http://127.0.0.1:5195](http://127.0.0.1:5195), or start Mercator from Hoard Hub. The dashboard uses the Python standard library. The server binds to `127.0.0.1` and validates `Host` and checks `Origin` when present. Add allowed host names with `MERCATOR_ALLOWED_HOSTS`.
+```sh
+git clone https://github.com/Luissalet/Mercators-Hoard.git
+cd Mercators-Hoard
+python mercator.py   # http://127.0.0.1:5195
+```
+
+On Linux and macOS, use `python3` instead of `python`.
+
+It only needs Python 3.11 or later: the dashboard uses the standard library. Hoard Hub can start it too. The server binds to `127.0.0.1` and validates `Host` and checks `Origin` when present. Add allowed host names with `MERCATOR_ALLOWED_HOSTS`.
 
 For project metrics, copy `.env.example` to `.env`. Mercator reads the Supabase URLs from the sibling projects' configuration. The server keys can come from that configuration or from `WATCHHOARD_SUPABASE_SERVICE_ROLE_KEY` and `BOOKHOARD_SUPABASE_SERVICE_ROLE_KEY`. For Worker metrics, set `CLOUDFLARE_ACCOUNT_ID` and an Analytics read token in `CLOUDFLARE_API_TOKEN`. Prefix these two names with `WATCHHOARD_` or `BOOKHOARD_` for project-specific settings.
 
