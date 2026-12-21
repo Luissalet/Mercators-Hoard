@@ -172,9 +172,3 @@ AI services and 3D commissions are project values, not separate UI themes.
 - **Don't** restyle the surrounding project, analytics, sales or catalog sections.
 - **Don't** treat QA companies, opportunities or interactions as live customers.
 - **Don't** turn this local table composition into a project-wide layout rule.
-
-<!-- Verification: D:/LocalAI/_hoard_research_20261004/qa-crm-specialists/report.json;
-     crm-1440.png and crm-390.png. Real local HTTP UI and stdio with isolated
-     synthetic records: company/opportunity creation, project filtering,
-     stage editing, history, JSON/CSV export, table keyboard scrolling and
-     visible focus passed. No browser errors. -->

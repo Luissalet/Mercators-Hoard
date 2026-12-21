@@ -4,3 +4,18 @@ __pycache__/
 .pytest_cache/
 .impeccable/
 .faustus/
+
+# Local notes, run output and databases: never published
+OBJETIVOS.md
+PENDIENTES.md
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.claude/
+.codex/
+.agora/
+.venv/
+node_modules/
