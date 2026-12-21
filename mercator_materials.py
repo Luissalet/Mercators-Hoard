@@ -28,6 +28,7 @@ from urllib.parse import quote, unquote
 import calendar_export
 import catalog_preview
 import crm
+import launches
 import publishing
 from hoard_link import fam_materials as fm
 from website_forms import PublicationError
@@ -262,7 +263,32 @@ def _batches(q: fm.Query) -> list[dict]:
                      summary=" · ".join([f"{r['added']} ventas", *(f"{v} {k}" for k, v in sorted(totals.get(r["batch"], {}).items()))])) for r in found]
 
 
-SOURCES = {"post": _posts, "product": _products, "website": _websites, "submission": _submissions, "crm": _crm, "sale-batch": _batches}
+def _launches(q: fm.Query) -> list[dict]:
+    mercator = _m()
+    with mercator.reading() as conn:
+        if q.id:
+            try:
+                found = [launches.get(conn, mercator.DATA, q.id)]
+            except ValueError:
+                return []
+        else:
+            sql, args = "SELECT id FROM launches WHERE status!='archived'", []
+            if q.since:
+                sql, args = sql + " AND updated_at>=?", [q.since.isoformat()]
+            found = [launches.get(conn, mercator.DATA, r["id"]) for r in conn.execute(sql + " ORDER BY updated_at DESC LIMIT ?", (*args, 500 if q.text else q.limit)).fetchall()]
+    rows = []
+    for launch in found:
+        waiting = sum(1 for c in launch["checks"] if not c["ok"])
+        state = "a la venta" if launch["status"] == "out" else "listo para subir" if not waiting else f"faltan {waiting} cosas" if waiting != 1 else "falta una cosa"
+        price = f"{launch['price'].replace('.', ',')} {launch['currency']}" if launch["price"] else ""
+        types = dict.fromkeys(f["type"] for f in launch["files"])
+        rows.append(fm.thing("launch", launch["id"], launch["title"], updated=launch["updated_at"], created=launch["created_at"], revision=f"{launch['id']}-{launch['revision']}",
+                             summary=" · ".join(p for p in (price, state) if p), formats=["product/json", "text/markdown", *types, "data/zip"],
+                             matched=q.text.casefold() in f"{launch['description']} {' '.join(launch['tags'])}".casefold()))
+    return rows
+
+
+SOURCES = {"launch": _launches, "post": _posts, "product": _products, "website": _websites, "submission": _submissions, "crm": _crm, "sale-batch": _batches}
 
 
 def things(q: fm.Query) -> list[dict]:
@@ -336,7 +362,52 @@ def _post_markdown(post: dict) -> str:
     return head + post["text"] + (f"\n\n{post['url']}" if post["url"] else "") + "\n"
 
 
+def _get_launch(ident: str) -> tuple[dict, dict[str, Path]] | None:
+    mercator = _m()
+    with mercator.reading() as conn:
+        try:
+            launch = launches.get(conn, mercator.DATA, ident)
+        except ValueError:
+            return None
+        return launch, {f["id"]: found[0] for f in launch["files"] if (found := launches.path_of(mercator.DATA, conn, launch["id"], f["id"]))}
+
+
+def _launch_blocks(launch: dict, paths: dict[str, Path]) -> list[dict]:
+    photos = [paths[f["id"]] for f in launch["files"] if f["role"] == "photo" and f["id"] in paths]
+    clips = [paths[f["id"]] for f in launch["files"] if f["role"] == "clip" and f["id"] in paths]
+    models = [paths[f["id"]] for f in launch["files"] if f["type"] in ("mesh/stl", "mesh/glb") and f["id"] in paths]
+    blocks = [fm.gallery([fm.image(p, alt=launch["title"]) for p in photos[:fm.MAX_IMAGES]], total=len(photos))] if photos else []
+    blocks += [fm.mesh(models[0], image=photos[0] if photos else None)] if models else []
+    blocks += [fm.video(clips[0], poster=photos[0] if photos else None)] if clips else []
+    if launch["description"]:
+        blocks.append(fm.text(launch["description"]))
+    price = launch["pricing"]
+    unit = launch["currency"]
+    blocks.append(fm.facts([(("Precio", "Price"), f"{launch['price'].replace('.', ',')} {unit}" if launch["price"] else None),
+                            (("Te queda", "You keep"), f"{price['left'].replace('.', ',')} {unit}" if price["left"] else None),
+                            (("Falta", "Missing"), ", ".join(c["text"]["es"] for c in launch["checks"] if not c["ok"])),
+                            (("Publicaciones", "Posts"), len(launch["posts"]) or None), (("Etiquetas", "Tags"), ", ".join(launch["tags"])), (("En la tienda", "In the shop"), launch["url"])]))
+    return blocks
+
+
+def _launch_material(launch: dict, paths: dict[str, Path], type_: str) -> dict | None:
+    if type_ == "product/json":
+        return fm.data({"name": launch["title"], "description": launch["description"], "tags": launch["tags"], "price": launch["price"] or None, "currency": launch["currency"],
+                        "url": launch["url"] or None, "ref": launch["ref"], "photos": [str(paths[f["id"]].resolve()) for f in launch["files"] if f["role"] == "photo" and f["id"] in paths]})
+    if type_ == "text/markdown":
+        price = f"\n\n**{launch['price']} {launch['currency']}**" if launch["price"] else ""
+        return fm.content(f"# {launch['title']}\n\n{launch['description']}{price}\n" + (f"\n{', '.join(launch['tags'])}\n" if launch["tags"] else ""))
+    if type_ == "data/zip":
+        return fm.file(launches.package(_m().DATA, launch, paths), type_, name=f"{launches.slug_of(launch['title'])}.zip")
+    files = [f for f in launch["files"] if f["id"] in paths]
+    found = next((f for f in files if f["type"] == type_), None) or next((f for f in files if f["type"].startswith(type_.split("/")[0] + "/") and f["role"] in ("photo", "clip")), None)
+    return fm.file(paths[found["id"]], found["type"], name=found["name"]) if found else None
+
+
 def preview(ref: fm.Ref) -> list[dict] | None:
+    if ref.kind == "launch":
+        found = _get_launch(ref.id)
+        return _launch_blocks(*found) if found else None
     if ref.kind == "post":
         post = _get_post(ref.id)
         if post is None:
@@ -434,6 +505,9 @@ def _csv(columns: list[str], rows: list[list[Any]]) -> str:
 
 
 def material(ref: fm.Ref, type_: str) -> dict | None:
+    if ref.kind == "launch":
+        found = _get_launch(ref.id)
+        return _launch_material(*found, type_) if found else None
     if ref.kind == "post":
         post = _get_post(ref.id)
         if post is None:

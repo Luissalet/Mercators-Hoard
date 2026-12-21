@@ -2,8 +2,9 @@
   "schema": 1,
   "id": "mercator",
   "name": "Mercator's Hoard",
-  "purpose": "Métricas de proyectos, catálogo y ventas de Cults, publicaciones, analítica web y CRM local de empresas y oportunidades de IA, desarrollo y 3D.",
+  "purpose": "Prepara la venta de lo que uno hace: fichas, fotos, precio, publicaciones con fecha, página propia y paquete para subir. Lleva también catálogo, ventas, analítica web y CRM local.",
   "capabilities": [
+    "product-launch",
     "project-metrics",
     "user-growth",
     "worker-traffic",
@@ -115,6 +116,10 @@
       }
     ],
     "open": [
+      {
+        "uri": "hoard://mercator/launch/{id}",
+        "path": "/#lanzamiento-{id}"
+      },
       {
         "uri": "hoard://mercator/post/{id}",
         "locator": "metrics",
@@ -233,6 +238,38 @@
       "v": 1,
       "things": [
         {
+          "kind": "launch",
+          "type": "product",
+          "label": {
+            "es": "Lanzamiento",
+            "en": "Launch"
+          },
+          "formats": [
+            "product/json",
+            "text/markdown",
+            "data/zip",
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "video/mp4",
+            "video/webm",
+            "video/mov",
+            "mesh/3mf",
+            "mesh/stl",
+            "mesh/step",
+            "mesh/obj",
+            "mesh/glb",
+            "print/3mf",
+            "print/gcode",
+            "document/pdf",
+            "document/epub",
+            "deck/pdf",
+            "deck/pptx",
+            "audio/mp3",
+            "audio/flac"
+          ]
+        },
+        {
           "kind": "post",
           "type": "text",
           "label": {
@@ -325,6 +362,115 @@
         }
       ],
       "accepts": [
+        {
+          "id": "launch-from-file",
+          "type": [
+            "mesh/3mf",
+            "mesh/stl",
+            "mesh/step",
+            "mesh/obj",
+            "mesh/glb",
+            "print/3mf",
+            "print/gcode",
+            "document/pdf",
+            "document/epub",
+            "deck/pdf",
+            "deck/pptx",
+            "audio/mp3",
+            "audio/flac"
+          ],
+          "tool": "launch_create",
+          "args": {
+            "path": "$path",
+            "title": "$title?",
+            "source": "$uri?"
+          },
+          "gives": {
+            "kind": "launch",
+            "uri": "ref",
+            "title": "launch.title"
+          },
+          "does": {
+            "es": "Prepara su venta: ficha, precio, publicaciones y página",
+            "en": "Prepares it for sale: listing, price, posts and page"
+          },
+          "time": "seconds"
+        },
+        {
+          "id": "launch-from-product",
+          "type": "product/json",
+          "tool": "launch_create",
+          "args": {
+            "product": "$json",
+            "title": "$title?",
+            "source": "$uri?"
+          },
+          "gives": {
+            "kind": "launch",
+            "uri": "ref",
+            "title": "launch.title"
+          },
+          "does": {
+            "es": "Prepara la venta del producto con su ficha y sus fotos",
+            "en": "Prepares the product for sale with its listing and photos"
+          },
+          "time": "seconds"
+        },
+        {
+          "id": "launch-add-file",
+          "type": [
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "video/mp4",
+            "video/webm",
+            "video/mov",
+            "mesh/3mf",
+            "mesh/stl",
+            "mesh/step",
+            "mesh/obj",
+            "mesh/glb",
+            "print/3mf",
+            "print/gcode",
+            "document/pdf",
+            "document/epub",
+            "deck/pdf",
+            "deck/pptx",
+            "audio/mp3",
+            "audio/flac"
+          ],
+          "into": "launch",
+          "tool": "launch_add",
+          "args": {
+            "launch_id": "$into",
+            "path": "$path",
+            "source": "$uri?"
+          },
+          "does": {
+            "es": "Lo añade al lanzamiento",
+            "en": "Adds it to the launch"
+          },
+          "time": "seconds"
+        },
+        {
+          "id": "launch-add-text",
+          "type": [
+            "text/markdown",
+            "text/plain"
+          ],
+          "into": "launch",
+          "tool": "launch_add",
+          "args": {
+            "launch_id": "$into",
+            "text": "$text",
+            "source": "$uri?"
+          },
+          "does": {
+            "es": "Lo añade a la descripción del lanzamiento",
+            "en": "Adds it to the launch's description"
+          },
+          "time": "seconds"
+        },
         {
           "id": "post-from-media",
           "type": [
@@ -507,7 +653,41 @@
           "time": "seconds"
         }
       ],
-      "delivers": []
+      "delivers": [
+        {
+          "kind": "launch",
+          "tool": "launch_page",
+          "args": {
+            "launch_id": "$id"
+          },
+          "gives": {
+            "kind": "website",
+            "id": "site.slug",
+            "title": "site.title"
+          },
+          "does": {
+            "es": "Hace su página, con fotos, precio y formulario de encargo",
+            "en": "Builds its page, with photos, price and an order form"
+          },
+          "time": "seconds"
+        },
+        {
+          "kind": "launch",
+          "tool": "launch_package",
+          "args": {
+            "launch_id": "$id"
+          },
+          "gives": {
+            "type": "data/zip",
+            "path": "path"
+          },
+          "does": {
+            "es": "Junta fotos, archivos y ficha en un ZIP para subir",
+            "en": "Packs photos, files and listing in a ZIP to upload"
+          },
+          "time": "seconds"
+        }
+      ]
     }
   },
   "notes": "Las cifras se leen desde servicios externos al actualizar. El servidor escucha solo en 127.0.0.1 y guarda los históricos en data/. Publicación: posts (instagram_reel, instagram_post, tiktok, youtube_short, youtube, x, cults3d, other) con estados idea/draft/scheduled/published/archived y snapshots de métricas; import CSV con presets heurísticos (YouTube Studio, Instagram, TikTok) sin verificar contra exportaciones reales. Emite mercator.post.scheduled|published|drafted y mercator.sales.imported {batch}; GET /api/family/agenda devuelve los posts programados. Las sugerencias de pie de foto solo funcionan si hay un LLM residente. CRM: empresas, oportunidades por proyecto/etapa/responsable, importe estimado por moneda, revisiones e historial de actividad, exportación JSON/CSV y seguimientos en la agenda. Las referencias People/Atlas/Kafka/Plato conservan su dueño; ganado no significa cobrado.",

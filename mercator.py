@@ -31,12 +31,15 @@ import campaign
 import cults_catalog
 import catalog_preview
 import crm
+import launches
 import mercator_family
 import mercator_links
 import mercator_materials
+import mercator_proposals
 import post_csv
 import publishing
 import website_publishing
+from hoard_link import fam_gestures
 from hoard_link import guard
 from hoard_link import money as hl_money
 from hoard_link.sqlkit import Database
@@ -117,7 +120,7 @@ def _add_batch_columns(conn: sqlite3.Connection) -> None:
 
 
 MIGRATIONS = [CORE_SCHEMA + publishing.SCHEMA + cults_catalog.SCHEMA, _add_batch_columns, crm.SCHEMA, campaign.SCHEMA,
-              publishing.ORIGIN_SCHEMA]
+              publishing.ORIGIN_SCHEMA, launches.SCHEMA]
 
 _databases: dict[str, Database] = {}
 _databases_lock = threading.Lock()
@@ -138,6 +141,7 @@ def close_databases() -> None:
     with _databases_lock:
         opened = list(_databases.values())
         _databases.clear()
+    mercator_proposals.close()
     for found in opened:
         found.close()
 
@@ -588,12 +592,12 @@ def post_media_file(post_id: int) -> tuple[Path, str] | None:
 class Handler(BaseHTTPRequestHandler):
     def _reply(self, code: int, body: bytes, content_type: str, extra_headers: dict | None = None) -> None:
         if content_type.startswith('text/html'):
-            body = CopilotRelay.inject_html(body)
+            body = fam_gestures.inject_script(CopilotRelay.inject_html(body))
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:")
         self.send_header("Content-Length", str(len(body)))
         for name, value in (extra_headers or {}).items():
             self.send_header(name, value)
@@ -675,6 +679,75 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 self.wfile.write(block)
                 left -= len(block)
+
+    def _gestures(self, path: str, body: bytes | None = None) -> bool:
+        """The shared look, Space, Ctrl K and the tray, and the Hub's routes they use."""
+        if path == fam_gestures.INFO_PATH:
+            self._json(200, fam_gestures.describe(fam_gestures.find_manifest(ROOT), things=True))
+            return True
+        found = fam_gestures.serve_file(path) if body is None else None
+        if found:
+            self._reply(200, found[0], found[1], {"Cache-Control": found[2]})
+            return True
+        target = path.removeprefix(fam_gestures.HUB_PATH)
+        allowed = fam_gestures.GET_ALLOWED if body is None else fam_gestures.POST_ALLOWED
+        if target == path:
+            return False
+        if not allowed.fullmatch(target):
+            self._json(404, {"ok": False, "code": "not_found"})
+            return True
+        headers = {name: value for name in ("Range", "If-None-Match", "Accept-Language") if (value := self.headers.get(name))}
+        if body is not None:
+            headers["Content-Type"] = self.headers.get("Content-Type") or "application/json"
+        query = urlsplit(self.path).query
+        status, got, answer = fam_gestures.ask_hub(self.command, target + ("?" + query if query else ""), body=body, headers=headers,
+                                                   timeout=90.0 if target.endswith("/open") else 30.0)
+        if answer is None:
+            self._json(503, {"ok": False, "reason": "hub_unavailable"})
+            return True
+        with answer:
+            data = answer.read()
+        self.send_response(status)
+        for name in fam_gestures._PASS:
+            if name in got and name != "content-length":
+                self.send_header(name, got[name])
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+        return True
+
+    def _upload(self, path: str, query: dict) -> bool:
+        """A file dropped or chosen in the page: the bytes as they come, its name in the address."""
+        found = re.fullmatch(r"/api/(launches|posts)/(\d{1,12})/upload", path)
+        if not found:
+            return False
+        import tempfile
+        import agent_tools
+        size = int(self.headers.get("Content-Length") or 0)
+        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", query.get("name", "")).strip(" .")[-160:]
+        if not name or not 0 < size <= launches.MAX_FILE:
+            raise ValueError("Elige un archivo de hasta 2 GB")
+        with tempfile.TemporaryDirectory(prefix="mercator-upload-") as work:
+            target = Path(work) / name
+            with target.open("wb") as out:
+                while size > 0:
+                    block = self.rfile.read(min(1 << 20, size))
+                    if not block:
+                        raise ValueError("El archivo no ha llegado entero")
+                    out.write(block)
+                    size -= len(block)
+            tool, key = ("launch_add", "launch_id") if found[1] == "launches" else ("post_attach_media", "post_id")
+            extra = {"role": query["role"]} if tool == "launch_add" and query.get("role") else {}
+            self._json(200, agent_tools.call_tool(tool, {key: int(found[2]), "path": str(target), **extra}, cap=False))
+        return True
+
+    def _launch_file(self, launch_id: str, file_id: str) -> None:
+        with reading() as conn:
+            found = launches.path_of(DATA, conn, int(launch_id), file_id)
+        if found is None:
+            self._json(404, {"error": "Ese archivo ya no está"})
+        else:
+            self._send_file(found[0], mercator_materials.fm.mime_of(found[1]))
 
     def _serve_material(self, path: str, query: dict) -> None:
         """What this app has, for the rest of the family (``mercator_materials``)."""
@@ -804,6 +877,25 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(200, mercator_family.agenda(agenda_provider, query.get("from"), query.get("to"), query.get("sphere", "")))
             elif path in mercator_materials.PATHS:
                 self._serve_material(path, query)
+            elif self._gestures(path):
+                return
+            elif (proposed := mercator_proposals.get(path, query)) is not None:
+                if isinstance(proposed[1], dict):
+                    self._json(proposed[0], proposed[1])
+                else:
+                    self._reply(proposed[0], proposed[1].encode("utf-8"), proposed[2])
+            elif path == "/api/launches":
+                import agent_tools
+                self._json(200, agent_tools.call_tool("launch_list", {k: v for k, v in query.items() if k in ("status", "q")}, cap=False))
+            elif launch := re.fullmatch(r"/api/launches/(\d{1,12})(?:/(nearby|package)|/files/([a-f0-9]{16}))?", path):
+                import agent_tools
+                if launch[3]:
+                    self._launch_file(launch[1], launch[3])
+                elif launch[2] == "package":
+                    made = agent_tools.call_tool("launch_package", {"launch_id": int(launch[1])}, cap=False)
+                    self._send_file(Path(made["path"]), "application/zip", {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(made["name"])})
+                else:
+                    self._json(200, agent_tools.call_tool("launch_nearby" if launch[2] else "launch_get", {"launch_id": int(launch[1])}, cap=False))
             elif path in mercator_links.GET_PATHS:
                 code, answer, content_type = mercator_links.get(path, query, post_for_links)
                 if isinstance(answer, dict):
@@ -837,9 +929,16 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             name = str(body.get("name") or body.get("tool") or "")
             arguments = body.get("arguments") if body.get("arguments") is not None else body.get("args")
-            result = agent_tools.call_tool(name, arguments)
+            tool = agent_tools.TOOLS_BY_NAME.get(name)
+            result = mercator_proposals.call(name, arguments, {k.lower(): v for k, v in self.headers.items()}, body,
+                                             bool(tool) and not tool["annotations"].get("readOnlyHint")) if tool or name.startswith("proposal_") else None
+            if result is None:
+                result = agent_tools.call_tool(name, arguments)
             ok = True
             self._json(200, result)
+        except mercator_proposals.AppError as exc:
+            error = exc.message
+            self._json(exc.status, {"ok": False, **exc.to_dict()})
         except KeyError as exc:
             error = str(exc.args[0]) if exc.args else "Unknown tool"
             self._json(404, {"ok": False, "error": error, "code": "unknown_tool"})
@@ -867,6 +966,32 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/agent/call":
             self._post_agent_call()
             return
+        query = {key: values[0] for key, values in parse_qs(urlsplit(self.path).query).items()}
+        try:
+            if self._upload(path, query):
+                return
+            if path.startswith((fam_gestures.HUB_PATH + "/", mercator_proposals.fp.PATH)):
+                size = int(self.headers.get("Content-Length") or 0)
+                if not 0 <= size <= fam_gestures.MAX_BODY:
+                    raise ValueError("Demasiado grande")
+                raw = self.rfile.read(size)
+                if self._gestures(path, raw):
+                    return
+                body = json.loads(raw or b"{}")
+                answer = mercator_proposals.post(path, body if isinstance(body, dict) else {})
+                self._json(*(answer or (404, {"ok": False, "code": "not_found"})))
+                return
+        except (ValueError, TypeError) as exc:
+            self._json(400, {"ok": False, "error": str(exc)})
+            return
+        except (sqlite3.Error, OSError) as exc:
+            self._json(500, {"ok": False, "error": "No se ha podido guardar. Reintenta.", "code": type(exc).__name__})
+            return
+        launch_routes = {"/api/launches": "launch_create", "/api/launches/update": "launch_update", "/api/launches/add": "launch_add",
+                         "/api/launches/remove-file": "launch_remove_file", "/api/launches/order": "launch_order_files", "/api/launches/posts": "launch_plan_posts",
+                         "/api/launches/page": "launch_page"}
+        if path in launch_routes:
+            return self._post_website(launch_routes[path])
         if path == mercator_links.OPEN_PATH:
             try:
                 payload = self._body()

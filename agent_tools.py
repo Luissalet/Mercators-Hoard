@@ -11,10 +11,12 @@ import campaign
 import cults_catalog
 import calendar_export
 import crm
+import launches
 import mercator_family
 import mercator_links
 import publishing
 from hoard_link.agentkit import cap_result
+from hoard_link.fam_proposals import rehearsing
 from website_forms import FORM_PROPERTIES, PublicationError
 
 INSTRUCTIONS = (
@@ -57,6 +59,8 @@ def _configure() -> None:
 
 
 def _after_write(post: dict, previous: dict | None) -> None:
+    if rehearsing():
+        return
     status_before = previous["status"] if previous else None
     data = {"post_id": post["id"], "ref": post["ref"], "platform": post["platform"], "title": post["title"][:120]}
     if post["status"] != status_before:
@@ -192,6 +196,178 @@ def post_attach_media(args: dict) -> dict:
     mercator_family.link_ref(post["ref"], source, "publishes", from_label=post["title"][:80])
     return {"ok": True, "post": post, "undo": {"tool": "post_upsert", "arguments": {
         "post_id": post["id"], "media_ref": before["media_ref"], "origin_ref": before["origin_ref"]}}}
+
+
+# ------------------------------------------------------------------ launches
+
+def ask_hub(path: str) -> tuple[int, dict, bytes]:
+    """One GET to the Hub with this app's token: ``(status, headers, body)``, status 0 when it does not answer."""
+    from hoard_link import fam_gestures
+    status, headers, answer = fam_gestures.ask_hub("GET", path, timeout=60.0)
+    if answer is None:
+        return 0, {}, b""
+    with answer:
+        return status, headers, answer.read()
+
+
+def _launch(fn: Callable[..., Any], *, write: bool = True) -> Any:
+    import mercator
+    return _store(lambda c: fn(c, mercator.DATA), write=write)
+
+
+def _launch_done(launch: dict, **extra: Any) -> dict:
+    return {"ok": True, **extra, "launch_id": launch["id"], "ref": launch["ref"], "launch": launch}
+
+
+def _paths(conn: Any, data: Any, launch: dict) -> dict:
+    return {f["id"]: found[0] for f in launch["files"] if (found := launches.path_of(data, conn, launch["id"], f["id"]))}
+
+
+def launch_create(args: dict) -> dict:
+    """Start a launch from a file, a text, a product of the catalogue or the thing of another app; the same source gives back its launch."""
+    import mercator
+    import mercator_materials as materials
+    source = str(args.get("source") or "")
+    if source:
+        known = _store(lambda c: c.execute("SELECT id FROM launches WHERE source_ref=? AND status!='archived' ORDER BY id LIMIT 1", (source,)).fetchone(), write=False)
+        if known:
+            launch = launch_add({**{k: v for k, v in args.items() if k in ("path", "text", "title", "source")}, "launch_id": known["id"]})["launch"] if args.get("path") else \
+                _launch(lambda c, d: launches.get(c, d, known["id"]), write=False)
+            return _launch_done(launch, created=False)
+    fields = {k: args[k] for k in ("title", "description", "tags", "price", "currency", "notes") if args.get(k) not in (None, "")}
+    if source:
+        fields["source_ref"] = source
+    files: list[tuple[Any, str]] = [(args["path"], "")] if args.get("path") else []
+    card = args.get("product")
+    if args.get("product_id"):
+        fields["product_id"] = str(args["product_id"])
+        found = catalog_card({"product_id": args["product_id"]})
+        folder = materials._folder(str(args["product_id"]))
+        card = {**found, "name": found["title"]}
+        files += [(path, "") for path, _ in (materials._product_files(folder) if folder else [])]
+    if isinstance(card, dict):
+        for key, name in (("title", "name"), ("description", "description"), ("tags", "tags"), ("price", "price"), ("currency", "currency")):
+            if card.get(name) and key not in fields:
+                fields[key] = card[name]
+        files += [(p, "") for p in card.get("photos") or [] if isinstance(p, str)]
+    if args.get("text"):
+        text = materials.plain(str(args["text"]))
+        fields.setdefault("description", text)
+        fields.setdefault("title", next(iter(text.splitlines()), "")[:120])
+    if not fields.get("title"):
+        fields["title"] = mercator.Path(str(args["path"])).stem.replace("_", " ") if args.get("path") else "Sin título"
+
+    def run(conn, data):
+        launch = launches.create(conn, data, fields)
+        for path, name in files:
+            launches.add_file(conn, data, launch["id"], path, name=name, source=source if path == args.get("path") else "")
+        return launches.get(conn, data, launch["id"])
+
+    launch = _launch(run)
+    if source and not args.get("path") and not args.get("text"):
+        launch = launch_gather({"launch_id": launch["id"], "source": source})["launch"]
+    mercator_family.emit("mercator.launch.created", {"launch_id": launch["id"], "ref": launch["ref"], "title": launch["title"][:120]})
+    mercator_family.link_ref(launch["ref"], source, "sells", from_label=launch["title"][:80])
+    return _launch_done(launch, created=True, undo={"tool": "launch_update", "arguments": {"launch_id": launch["id"], "status": "archived"}})
+
+
+def launch_add(args: dict) -> dict:
+    """Put a file, a text or another app's thing into a launch."""
+    import mercator_materials as materials
+    source = str(args.get("source") or "")
+    if source and not args.get("path") and not args.get("text"):
+        return launch_gather({"launch_id": args["launch_id"], "source": source})
+
+    def run(conn, data):
+        added = []
+        if args.get("path"):
+            file, new = launches.add_file(conn, data, args["launch_id"], args["path"], name=str(args.get("title") or "") if args.get("role") == "file" else "", source=source, role=args.get("role") or "")
+            added = [file] if new else []
+        if args.get("text"):
+            launch = launches.get(conn, data, args["launch_id"], deep=False)
+            text = materials.plain(str(args["text"]))
+            if text not in launch["description"]:
+                launches.update(conn, data, launch["id"], {"description": f"{launch['description']}\n\n{text}".strip()})
+        if not args.get("path") and not args.get("text"):
+            raise ValueError("Indica path, text o source")
+        return launches.get(conn, data, args["launch_id"]), added
+
+    launch, added = _launch(run)
+    mercator_family.link_ref(launch["ref"], source, "uses", from_label=launch["title"][:80])
+    return _launch_done(launch, added=[f["id"] for f in added], **({"undo": {"tool": "launch_remove_file", "arguments": {"launch_id": launch["id"], "file_id": added[0]["id"]}}} if added else {}))
+
+
+def launch_gather(args: dict) -> dict:
+    """Bring the files, pictures and text of another app's thing through the Hub."""
+    import tempfile
+    from pathlib import Path
+    source = str(args.get("source") or "") or _launch(lambda c, d: launches.get(c, d, args["launch_id"], deep=False), write=False)["source_ref"]
+    if not source.startswith("hoard://"):
+        raise ValueError("Indica la cosa de la que sale (hoard://…)")
+    with tempfile.TemporaryDirectory(prefix="mercator-launch-") as work:
+        got = launches.pull(source, ask_hub, Path(work))
+        if got["error"]:
+            return {**_launch_done(_launch(lambda c, d: launches.get(c, d, args["launch_id"]), write=False)), "ok": False, "error": got["error"], "added": []}
+
+        def run(conn, data):
+            launch = launches.get(conn, data, args["launch_id"], deep=False)
+            added = [file["id"] for path, name in got["files"] for file, new in [launches.add_file(conn, data, launch["id"], path, name=name, source=source)] if new]
+            fields = {}
+            if got["title"] and launch["title"] == "Sin título":
+                fields["title"] = got["title"][:300]
+            if got["text"] and not launch["description"]:
+                fields["description"] = got["text"]
+            if fields:
+                launches.update(conn, data, launch["id"], fields)
+            return launches.get(conn, data, launch["id"]), added
+
+        launch, added = _launch(run)
+    mercator_family.link_ref(launch["ref"], source, "uses", from_label=launch["title"][:80])
+    return _launch_done(launch, added=added)
+
+
+def launch_nearby(args: dict) -> dict:
+    return launches.nearby(_launch(lambda c, d: launches.get(c, d, args["launch_id"], deep=False), write=False), ask_hub)
+
+
+def launch_remove_file(args: dict) -> dict:
+    def run(conn, data):
+        gone = launches.remove_file(conn, data, args["launch_id"], args["file_id"])
+        return launches.get(conn, data, args["launch_id"]), gone
+    launch, gone = _launch(run)
+    return _launch_done(launch, **({"undo": {"tool": "launch_add", "arguments": {"launch_id": launch["id"], "path": gone["path"]}}} if gone["path"] else {}))
+
+
+def launch_page(args: dict) -> dict:
+    """The page of a launch, served on this computer with its order form."""
+    import tempfile
+    from pathlib import Path
+    launch, paths = _launch(lambda c, d: (lambda found: (found, _paths(c, d, found)))(launches.get(c, d, args["launch_id"])), write=False)
+    slug = launch["website"] or f"{launches.slug_of(launch['title'])}-{launch['id']}"
+    with tempfile.TemporaryDirectory(prefix="mercator-page-") as work:
+        form = launches.page(Path(work), launch, paths)
+        made = _website("publish", {"slug": slug, "source": work, "title": launch["title"][:120], "start_with_hub": False, "form": form})
+    if launch["website"] != slug:
+        launch = _launch(lambda c, d: launches.update(c, d, launch["id"], {"website": slug}))
+    return _launch_done(launch, site=made["site"], undo=made["undo"])
+
+
+def launch_package(args: dict) -> dict:
+    """A ZIP with the photos in order, the files, the listing and the texts of the posts."""
+    import mercator
+    launch, paths = _launch(lambda c, d: (lambda found: (found, _paths(c, d, found)))(launches.get(c, d, args["launch_id"])), write=False)
+    target = launches.package(mercator.DATA, launch, paths)
+    return {"ok": True, "launch_id": launch["id"], "path": str(target.resolve()), "name": f"{launches.slug_of(launch['title'])}.zip", "bytes": target.stat().st_size,
+            "missing": [c["text"]["es"] for c in launch["checks"] if not c["ok"]]}
+
+
+def launch_plan_posts(args: dict) -> dict:
+    result = _launch(lambda c, d: launches.plan_posts(c, d, args["launch_id"], platforms=args.get("platforms") or None, start=str(args.get("start") or ""),
+                                                      every_days=args.get("every_days", 2), hour=str(args.get("hour") or "")))
+    for post in result["created"]:
+        _after_write(post, None)
+    made = result["created"]
+    return {**result, "launch_id": result["launch"]["id"], "ref": result["launch"]["ref"], "posts": [{"id": p["id"], "ref": p["ref"], "platform": p["platform"], "scheduled_at": p["scheduled_at"]} for p in made]}
 
 
 def sales_import_csv(args: dict) -> dict:
@@ -539,6 +715,8 @@ CRM_COMMON = {"id": STRING, "expected_revision": {"type": "integer", "minimum": 
 
 
 def _crm_result(kind, row):
+    if rehearsing():
+        return {"ok": True, kind: row}
     for ref in [row.get('people_ref', ''), row.get('source_ref', ''), *row.get('document_refs', [])]:
         if ref:
             mercator_family.link_ref(row['ref'], ref, 'related', from_label=row.get('name') or row.get('title', ''))
@@ -712,6 +890,48 @@ TOOLS.extend([
      "inputSchema": _schema({"path": {**STRING, "description": "Absolute path of a picture or clip."}, "text": STRING, "url": STRING, "title": STRING,
                              "platform": PLATFORM, "source": {**STRING, "description": "hoard:// address of the original."}}),
      "annotations": _ann(False, True), "run": post_from_material},
+    {"name": "launch_list", "description": "Launches in preparation or on sale, with what each one is missing. Read-only.\n"
+     "Lista los lanzamientos: qué se va a poner a la venta y qué le falta a cada uno.",
+     "inputSchema": _schema({"status": {"type": "string", "enum": list(launches.STATUSES)}, "q": STRING, "limit": INTEGER}),
+     "annotations": _ann(True), "run": lambda a: _launch(lambda c, d: launches.listing(c, d, status=a.get("status") or "", q=a.get("q") or "", limit=int(a.get("limit") or 200)), write=False)},
+    {"name": "launch_get", "description": "One launch: listing, files, posts, price and checks. Read-only.\nUn lanzamiento entero, con sus cuentas y lo que falta.",
+     "inputSchema": _schema({"launch_id": INTEGER}, ["launch_id"]),
+     "annotations": _ann(True), "run": lambda a: _launch_done(_launch(lambda c, d: launches.get(c, d, a["launch_id"]), write=False))},
+    {"name": "launch_create", "description": "Start a launch from a file, text, catalogue product or another app's thing (write).\n"
+     "Prepara la venta de una pieza, un libro o una lámina: junta sus archivos, fotos, texto y precio. Con source trae todo lo que esa cosa pueda dar. No publica nada.",
+     "inputSchema": _schema({"title": STRING, "source": {**STRING, "description": "hoard:// address of the thing to sell."}, "path": STRING, "text": STRING, "product_id": {**STRING, "description": "ID from mercator_catalog."},
+                             "product": {"type": "object", "description": "A product card: name, description, tags, price, currency, photos."},
+                             "description": STRING, "tags": {"type": "array", "items": STRING}, "price": STRING, "currency": STRING, "notes": STRING}),
+     "annotations": _ann(False, True), "run": launch_create},
+    {"name": "launch_update", "description": "Edit a launch: title, description, tags, price, costs, shop link, status (write).\n"
+     "Cambia la ficha, el precio o los costes. status out con url cuando ya esté a la venta; archived para quitarlo de la lista.",
+     "inputSchema": _schema({"launch_id": INTEGER, "title": STRING, "description": STRING, "tags": {"type": "array", "items": STRING}, "price": STRING, "currency": STRING,
+                             "costs": {"type": "object", "properties": {k: {"type": ["string", "number", "null"]} for k in launches.COST_KEYS}, "additionalProperties": False},
+                             "notes": STRING, "url": STRING, "status": {"type": "string", "enum": list(launches.STATUSES)}}, ["launch_id"]),
+     "annotations": _ann(False, True), "run": lambda a: _launch_done(_launch(lambda c, d: launches.update(c, d, a["launch_id"], {k: v for k, v in a.items() if k != "launch_id"})))},
+    {"name": "launch_add", "description": "Add a photo, clip, file, text or another app's thing to a launch (write).\n"
+     "Añade material a un lanzamiento; el archivo se copia y el mismo no entra dos veces.",
+     "inputSchema": _schema({"launch_id": INTEGER, "path": STRING, "text": STRING, "source": STRING, "title": STRING, "role": {"type": "string", "enum": list(launches.ROLES)}}, ["launch_id"]),
+     "annotations": _ann(False, True), "run": launch_add},
+    {"name": "launch_remove_file", "description": "Take a file out of a launch; it is kept apart for undo (write).\nQuita un archivo de un lanzamiento.",
+     "inputSchema": _schema({"launch_id": INTEGER, "file_id": STRING}, ["launch_id", "file_id"]), "annotations": _ann(False, True), "run": launch_remove_file},
+    {"name": "launch_order_files", "description": "Order the photos of a launch; the first is the cover (write).\nOrdena las fotos: la primera es la portada.",
+     "inputSchema": _schema({"launch_id": INTEGER, "file_ids": {"type": "array", "items": STRING}}, ["launch_id", "file_ids"]),
+     "annotations": _ann(False, True), "run": lambda a: _launch_done(_launch(lambda c, d: launches.order_files(c, d, a["launch_id"], a["file_ids"])))},
+    {"name": "launch_nearby", "description": "Things in other apps that belong to a launch: renders, models, texts. Read-only.\n"
+     "Busca en las demás apps lo que ha salido de la misma pieza o se llama igual, para añadirlo con launch_add.",
+     "inputSchema": _schema({"launch_id": INTEGER}, ["launch_id"]), "annotations": _ann(True), "run": launch_nearby},
+    {"name": "launch_plan_posts", "description": "Draft one post per network for a launch, dated from start (write).\n"
+     "Escribe una publicación por red con el texto cortado a su límite, su foto y su fecha. Sin start quedan en borrador. No publica nada.",
+     "inputSchema": _schema({"launch_id": INTEGER, "platforms": {"type": "array", "items": PLATFORM}, "start": {**STRING, "description": "YYYY-MM-DD of the first post."},
+                             "every_days": INTEGER, "hour": {**STRING, "description": "HH:MM; by default the hour that has worked best."}}, ["launch_id"]),
+     "annotations": _ann(False, True), "run": launch_plan_posts},
+    {"name": "launch_page", "description": "Build the launch's web page with an order form and serve it locally (write).\n"
+     "Hace la página de la pieza con sus fotos, precio y formulario de encargo, en este equipo. Repetirlo la pone al día en la misma dirección.",
+     "inputSchema": _schema({"launch_id": INTEGER}, ["launch_id"]), "annotations": _ann(False, True), "run": launch_page},
+    {"name": "launch_package", "description": "ZIP ready to upload: numbered photos, files, listing and post texts.\n"
+     "Prepara el ZIP para subir a la tienda y dice qué le falta.",
+     "inputSchema": _schema({"launch_id": INTEGER}, ["launch_id"]), "annotations": _ann(False, True), "run": launch_package},
     {"name": "post_attach_media", "description": "Give a post another photo or clip, copied from a local file (write).\n"
      "Cambia la foto o el vídeo de una publicación; devuelve cómo deshacerlo.",
      "inputSchema": _schema({"post_id": INTEGER, "path": STRING, "source": STRING}, ["post_id", "path"]),
