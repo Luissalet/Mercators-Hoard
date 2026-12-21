@@ -94,6 +94,8 @@ Large agent results can be shortened to around 20 000 bytes. Look for `truncated
 
 Events include `mercator.post.scheduled`, `mercator.post.published`, `mercator.post.drafted` and `mercator.sales.imported` (includes `batch` when new sales are added). `GET /api/family/agenda` uses the same bearer token and includes scheduled posts (`publish`) and dated follow-ups for open opportunities (`followup`).
 
+**Materials.** Posts, products, websites, form submissions, clients, deals and sales batches are listed, previewed and exported to the rest of the family (`GET /api/family/things`, `/api/family/things/preview`, `/api/family/material`). A photo, a clip, a text or a link from any app becomes a draft post with its own copy of the file (`post_from_material`, `post_attach_media`); a sales table becomes a batch that can be taken back (`sales_import_csv`, `sales_batch_undo`); a page is served at a local address (`website_from_material`); a contact becomes a company and a message goes to a deal (`crm_company_from_contact`, `crm_text_add`). Nothing is sent outside this computer.
+
 **Open by URI.** The manifest declares addresses for posts, companies, deals, websites and sales batches. Each link opens and focuses the item, with an action to copy its address. Family agenda follow-ups open their deal.
 
 **Related across the family.** The reading view for a scheduled or published post shows related items. The server searches all spheres using the saved title and lists the project or sphere of each result. Mercator's own items are excluded. With `MERCATOR_KNOWLEDGE_BACKEND=shadow`, post reads check for a matching central-memory card in the background. Mercator remains the source and `/api/health` reports the last check.

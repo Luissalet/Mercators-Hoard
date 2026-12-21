@@ -156,6 +156,110 @@ def post_draft_from_media(args: dict) -> dict:
     return {"ok": True, "created": created, "post_id": post["id"], "post": post}
 
 
+def post_from_material(args: dict) -> dict:
+    """A draft from what another app hands over; the same thing and platform give back the draft they already made."""
+    import mercator_materials as materials
+    fields = materials.post_fields(args)
+
+    def run(conn):
+        if fields["origin_ref"]:
+            row = conn.execute("SELECT id FROM posts WHERE origin_ref=? AND platform=? AND media_ref=? AND caption=? AND status!='archived' "
+                               "ORDER BY id LIMIT 1", (fields["origin_ref"], fields["platform"], fields.get("media_ref", ""), fields.get("caption", ""))).fetchone()
+            if row:
+                return publishing.get_post(conn, row["id"], metrics=False), False
+        return publishing.upsert_post(conn, fields)[0], True
+
+    post, created = _store(run)
+    if created:
+        mercator_family.emit("mercator.post.drafted", {"post_id": post["id"], "ref": post["ref"], "media_ref": post["origin_ref"], "title": post["title"][:120]})
+        mercator_family.link_ref(post["ref"], post["origin_ref"], "publishes", from_label=post["title"][:80])
+    return {"ok": True, "created": created, "post_id": post["id"], "ref": post["ref"], "post": post}
+
+
+def post_attach_media(args: dict) -> dict:
+    import mercator_materials as materials
+    path, _ = materials.keep_file(args["path"])
+    source = args.get("source") or ""
+
+    def run(conn):
+        before = publishing.get_post(conn, args["post_id"], metrics=False)
+        fields = {"post_id": before["id"], "media_ref": str(path)}
+        if source and not before["origin_ref"]:
+            fields["origin_ref"] = source
+        return publishing.upsert_post(conn, fields)[0], before
+
+    post, before = _store(run)
+    mercator_family.link_ref(post["ref"], source, "publishes", from_label=post["title"][:80])
+    return {"ok": True, "post": post, "undo": {"tool": "post_upsert", "arguments": {
+        "post_id": post["id"], "media_ref": before["media_ref"], "origin_ref": before["origin_ref"]}}}
+
+
+def sales_import_csv(args: dict) -> dict:
+    import mercator
+    import mercator_materials as materials
+    text, columns = materials.read_table(args)
+    result = mercator.import_sales_batch(text, columns)
+    return {"ok": True, **result, "columns": columns, "ref": f"hoard://mercator/sale-batch/{result['batch']}",
+            "undo": {"tool": "sales_batch_undo", "arguments": {"batch": result["batch"]}}}
+
+
+def sales_batch_undo(args: dict) -> dict:
+    import mercator
+    return mercator.sales_batch_undo(args["batch"])
+
+
+def website_from_material(args: dict) -> dict:
+    """Serve a page, a folder or a ZIP on this computer; the address comes from the title and stays with the site."""
+    import tempfile
+    from pathlib import Path
+    import mercator_materials as materials
+    title = str(args.get("title") or "").strip() or Path(str(args["path"])).stem
+    slug = args.get("slug") or materials.slug_of(title)
+    with tempfile.TemporaryDirectory(prefix="mercator-page-") as work:
+        return _website("publish", {"slug": slug, "source": str(materials.site_source(args["path"], Path(work))), "title": title[:120],
+                                    "start_with_hub": False})
+
+
+def crm_company_from_contact(args: dict) -> dict:
+    """The company of a contact card; one that is already here is given back unchanged."""
+    import mercator_materials as materials
+    fields = materials.company_fields(args)
+
+    def run(conn):
+        wanted = fields["name"].casefold()
+        for row in crm.company_choices(conn)["companies"]:
+            if (row["name"] or "").casefold() == wanted:
+                return crm.get(conn, "company", row["id"]), False
+        return crm.save(conn, "company", fields), True
+
+    company, created = _store(run)
+    result = _crm_result("company", company) if created else {"ok": True, "company": company}
+    return {**result, "created": created}
+
+
+def crm_text_add(args: dict) -> dict:
+    """A message or a note goes to the history of a deal, or opens a deal in a company."""
+    import mercator_materials as materials
+    kind, ident = materials.target_of(args["target"])
+    text, source = str(args["text"]).strip(), args.get("source") or ""
+
+    def run(conn):
+        if kind == "deal":
+            crm.activity_add(conn, {"deal_id": ident, "note": text[:8000], "source_ref": source})
+            return crm.get(conn, "deal", ident), False
+        title = str(args.get("title") or "").strip() or next(iter(text.splitlines()), "")
+        if source:
+            existing = conn.execute("SELECT id FROM crm_deals WHERE company_id=? AND json_extract(body, '$.source_ref')=? LIMIT 1", (ident, source)).fetchone()
+            if existing:
+                return crm.get(conn, "deal", existing["id"]), False
+        return crm.save(conn, "deal", {"company_id": ident, "title": title.lstrip("# ")[:200], "notes": text[:8000], "source_ref": source}), True
+
+    deal, created = _store(run)
+    if source:
+        mercator_family.link_ref(deal["ref"], source, "related", from_label=deal["title"])
+    return {"ok": True, "created": created, "deal": deal}
+
+
 def campaign_draft_from_asset(args: dict) -> dict:
     receipt, post = _store(lambda c: campaign.create_draft(c, args))
     if post:
@@ -323,7 +427,7 @@ LINK_HEALTH = "mercator_link_health"
 
 TOOLS: list[dict[str, Any]] = [
     {"name": LINK_HEALTH,
-     "description": "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.",
+     "description": "Check the HTTP tool connection. Read-only.\nComprobar la conexión HTTP de herramientas.",
      "inputSchema": _schema({}),
      "annotations": {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False},
      "run": lambda args: {"ok": True, "app": "mercator", "status": "ready"}},
@@ -362,7 +466,7 @@ TOOLS: list[dict[str, Any]] = [
      "inputSchema": _schema({"post_id": INTEGER, "platform": PLATFORM, "title": STRING, "caption": STRING,
                              "hashtags": {"type": "array", "items": STRING}, "media_ref": STRING, "status": STATUS,
                              "scheduled_at": NULLABLE_STRING, "published_at": NULLABLE_STRING, "url": STRING,
-                             "notes": STRING, "external_id": STRING}),
+                             "notes": STRING, "external_id": STRING, "origin_ref": STRING}),
      "annotations": _ann(False, False), "run": post_upsert},
     {"name": "post_schedule",
      "description": "Schedule a post for a date and time (write); it appears in the family agenda.\n"
@@ -509,7 +613,7 @@ TOOLS.extend([
     {"name": "crm_get", "description": "Ficha de empresa u oportunidad con revisión, referencias e historial reciente. Read-only.\nHasta 200 actividades recientes registradas y fechas.",
      "inputSchema": _schema({"kind": {"type": "string", "enum": ["company", "deal"]}, "id": STRING}, ["kind", "id"]), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.get(c, a['kind'], a['id']), write=False)},
     {"name": "crm_activity_add", "description": "Anotar una interacción comercial real con fuente opcional y fecha (write).\nrequest_id evita duplicar reintentos; no envía mensajes.",
-     "inputSchema": _schema({"deal_id": STRING, "note": STRING, "source_ref": STRING, "observed_at": STRING, "request_id": STRING}, ["deal_id", "note", "request_id"]), "annotations": _ann(False, True), "run": lambda a: _store(lambda c: crm.activity_add(c, a))},
+     "inputSchema": _schema({"deal_id": STRING, "note": STRING, "source_ref": STRING, "observed_at": STRING, "request_id": STRING}, ["deal_id", "note"]), "annotations": _ann(False, True), "run": lambda a: _store(lambda c: crm.activity_add(c, a))},
     {"name": "crm_summary", "description": "Resumen comercial por etapa, moneda y seguimientos abiertos. Read-only.\nIncluye seguimientos vencidos, de hoy, de los próximos siete días y sin fecha. Ganado separado de ingresos cobrados.",
      "inputSchema": _schema(CRM_FILTERS), "annotations": _ann(True), "run": lambda a: _store(lambda c: crm.summary(c, a), write=False)},
     {"name": "crm_export", "description": "Exportar CRM filtrado como JSON y CSV con referencias, actividades, fecha y resumen. Read-only.\nEl resultado MCP puede truncarse; para exportación completa usar la interfaz local.",
@@ -603,6 +707,35 @@ TOOLS.extend([
 ])
 
 TOOLS.extend([
+    {"name": "post_from_material", "description": "Draft a post from a local photo, clip, text or link (write).\n"
+     "Prepara un borrador con la foto, el vídeo, el texto o el enlace de otra app; copia el archivo y guarda de dónde salió. No publica nada.",
+     "inputSchema": _schema({"path": {**STRING, "description": "Absolute path of a picture or clip."}, "text": STRING, "url": STRING, "title": STRING,
+                             "platform": PLATFORM, "source": {**STRING, "description": "hoard:// address of the original."}}),
+     "annotations": _ann(False, True), "run": post_from_material},
+    {"name": "post_attach_media", "description": "Give a post another photo or clip, copied from a local file (write).\n"
+     "Cambia la foto o el vídeo de una publicación; devuelve cómo deshacerlo.",
+     "inputSchema": _schema({"post_id": INTEGER, "path": STRING, "source": STRING}, ["post_id", "path"]),
+     "annotations": _ann(False, True), "run": post_attach_media},
+    {"name": "sales_import_csv", "description": "Import a sales CSV by path or text; finds the columns by name (write).\n"
+     "Importa ventas de una tabla y no repite las que ya estaban. Devuelve el lote y cómo deshacerlo.",
+     "inputSchema": _schema({"path": STRING, "csv": STRING, "columns": {"type": "object", "additionalProperties": STRING,
+                             "description": "date, product, amount, currency, id -> column name. Omit to detect them."}}),
+     "annotations": _ann(False, True), "run": sales_import_csv},
+    {"name": "sales_batch_undo", "description": "Take back a sales import: remove the lines it added (write).\nDeshace una importación de ventas.",
+     "inputSchema": _schema({"batch": STRING}, ["batch"]), "annotations": _ann(False, True), "run": sales_batch_undo},
+    {"name": "website_from_material", "description": "Serve an HTML page, folder or ZIP at a local address (write).\n"
+     "Publica en este equipo una página hecha en otra app. Con el mismo título actualiza la que ya había; se puede deshacer.",
+     "inputSchema": _schema({"path": STRING, "title": STRING, "slug": WEBSITE_SLUG}, ["path"]),
+     "annotations": _ann(False, True), "run": website_from_material},
+    {"name": "crm_company_from_contact", "description": "Create a client company from a contact card of another app (write).\n"
+     "Crea la empresa con los datos del contacto; si ya existe, la devuelve.",
+     "inputSchema": _schema({"contact": {"type": ["object", "string"]}, "title": STRING, "source": STRING}, ["contact"]),
+     "annotations": _ann(False, True), "run": crm_company_from_contact},
+    {"name": "crm_text_add", "description": "File a message or note in a deal, or open a deal in a company (write).\n"
+     "Guarda un texto en el historial de una oportunidad; en una empresa, abre una oportunidad con él.",
+     "inputSchema": _schema({"target": {**STRING, "description": "deal/<id>, company/<id> or its hoard:// address."}, "text": STRING, "title": STRING, "source": STRING},
+                            ["target", "text"]),
+     "annotations": _ann(False, True), "run": crm_text_add},
     {"name": "campaign_draft_from_asset", "description": "Receive a creative asset as a publication draft.\n"
      "Conserva la revisión creativa, su localizador y el texto preparado para el canal.",
      "inputSchema": _schema({**campaign.CONTEXT_SCHEMA, "payload": _schema(

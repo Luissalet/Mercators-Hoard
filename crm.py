@@ -6,6 +6,7 @@ Contacts/documents remain references to their owning Hoards.
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import re
@@ -188,7 +189,8 @@ def activity_add(conn, args):
             raise ValueError()
     except ValueError as exc:
         raise ValueError('observed_at: fecha ISO con zona horaria requerida') from exc
-    request_id = text(args.get('request_id'), 'request_id', 100, True)
+    request_id = text(args.get('request_id') or 'note-' + hashlib.sha256(
+        json.dumps([deal['id'], note, source, args.get('observed_at')]).encode()).hexdigest()[:40], 'request_id', 100, True)
     # No synthesized timestamp in the fingerprint: a retry without observed_at is identical.
     fingerprint = json.dumps([deal['id'], note, source, args.get('observed_at')], ensure_ascii=False)
     previous = conn.execute('SELECT * FROM crm_activities WHERE request_id=?', (request_id,)).fetchone()

@@ -21,8 +21,8 @@ from functools import lru_cache
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Iterator
-from urllib.parse import parse_qs, urlsplit
+from typing import Any, Iterator
+from urllib.parse import parse_qs, quote, urlsplit
 
 if __name__ == "__main__":  # modules that ``import mercator`` must get this running copy, not a second one
     sys.modules.setdefault("mercator", sys.modules["__main__"])
@@ -33,6 +33,7 @@ import catalog_preview
 import crm
 import mercator_family
 import mercator_links
+import mercator_materials
 import post_csv
 import publishing
 import website_publishing
@@ -115,7 +116,8 @@ def _add_batch_columns(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN batch TEXT")
 
 
-MIGRATIONS = [CORE_SCHEMA + publishing.SCHEMA + cults_catalog.SCHEMA, _add_batch_columns, crm.SCHEMA, campaign.SCHEMA]
+MIGRATIONS = [CORE_SCHEMA + publishing.SCHEMA + cults_catalog.SCHEMA, _add_batch_columns, crm.SCHEMA, campaign.SCHEMA,
+              publishing.ORIGIN_SCHEMA]
 
 _databases: dict[str, Database] = {}
 _databases_lock = threading.Lock()
@@ -342,6 +344,15 @@ def import_sales_batch(text: str, columns: dict[str, str]) -> dict:
     return {"rows": len(parsed), "added": added, "duplicates": len(parsed) - added, "batch": batch}
 
 
+def sales_batch_undo(batch: str) -> dict:
+    """Take back one import: the lines it added and its record. Lines another file brought stay."""
+    found = sales_batch(batch)
+    with session() as conn:
+        removed = conn.execute("DELETE FROM sales WHERE batch=?", (found["batch"],)).rowcount
+        conn.execute("DELETE FROM sales_imports WHERE batch=?", (found["batch"],))
+    return {"ok": True, "batch": found["batch"], "removed": removed}
+
+
 def sales_batch(batch: str) -> dict:
     """The sales lines one import added, in file order, for apps that book them (``line`` is 1-based and stable)."""
     if not isinstance(batch, str) or not batch.strip():
@@ -389,30 +400,41 @@ def product_root() -> Path:
     return Path(secrets().get("MERCATOR_PRODUCTS_DIR") or default)
 
 
+@lru_cache(maxsize=4000)
+def _read_listing(path: str, mtime_ns: int, size: int) -> tuple[tuple[str, Any], ...]:
+    """What the catalogue shows of one ``cults3d.json``, read once per version of the file."""
+    try:
+        content = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return (("invalid_listing", True),)
+    if not isinstance(content, dict):
+        return ()
+    tags = content.get("tags") or []
+    found = {"title": str(content.get("title") or Path(path).parent.name), "has_listing": True,
+             "tags": len(tags) if isinstance(tags, list) else 0,
+             "updated_at": datetime.fromtimestamp(mtime_ns / 1e9, timezone.utc).isoformat()}
+    if not isinstance(tags, list):
+        found["invalid_listing"] = True
+    return tuple(found.items())
+
+
 def _scan_products() -> tuple[list[dict], bool]:
     root = product_root()
     if not root.is_dir():
         return [], False
     items = []
-    for folder in root.iterdir():
-        if not folder.is_dir() or folder.name.startswith("."):
-            continue
-        listing = folder / "cults3d.json"
-        entry = {"id": folder.name, "title": folder.name, "has_listing": False, "tags": 0,
-                 "updated_at": None}
-        if listing.is_file():
+    with os.scandir(root) as folders:
+        for folder in folders:
+            if folder.name.startswith(".") or not folder.is_dir():
+                continue
+            entry = {"id": folder.name, "title": folder.name, "has_listing": False, "tags": 0, "updated_at": None}
+            listing = os.path.join(folder.path, "cults3d.json")
             try:
-                content = json.loads(listing.read_text(encoding="utf-8-sig"))
-                if isinstance(content, dict):
-                    tags = content.get("tags") or []
-                    entry.update({"title": str(content.get("title") or folder.name),
-                                  "has_listing": True, "tags": len(tags) if isinstance(tags, list) else 0,
-                                  "updated_at": datetime.fromtimestamp(listing.stat().st_mtime, timezone.utc).isoformat()})
-                    if not isinstance(tags, list):
-                        entry["invalid_listing"] = True
-            except (OSError, ValueError):
-                entry["invalid_listing"] = True
-        items.append(entry)
+                info = os.stat(listing)
+                entry.update(_read_listing(listing, info.st_mtime_ns, info.st_size))
+            except OSError:
+                pass
+            items.append(entry)
     return items, True
 
 
@@ -613,7 +635,10 @@ class Handler(BaseHTTPRequestHandler):
         if found is None:
             self._json(404, {"error": "Sin vista previa para este media"})
             return
-        path, kind = found
+        self._send_file(*found)
+
+    def _send_file(self, path: Path, kind: str, extra_headers: dict | None = None) -> None:
+        """A local file, whole or the byte range asked for (sound and video seek with it)."""
         size = path.stat().st_size
         start, end, code = 0, size - 1, 200
         match = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "").strip())
@@ -638,6 +663,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         with path.open("rb") as handle:
             handle.seek(start)
@@ -648,6 +675,23 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 self.wfile.write(block)
                 left -= len(block)
+
+    def _serve_material(self, path: str, query: dict) -> None:
+        """What this app has, for the rest of the family (``mercator_materials``)."""
+        fm = mercator_materials.fm
+        code, body = mercator_materials.get(path, query)
+        if body.get("file"):
+            self._send_file(Path(body["file"]), fm.mime_of(fm.type_of_file(body["file"])))
+            return
+        if path != fm.MATERIAL_PATH or query.get("raw") not in ("1", "true") or not body.get("ok"):
+            self._json(code, body)
+            return
+        headers = {"X-Material-Type": body["type"], "X-Material-Revision": quote(str(body.get("revision") or ""), safe=":-._"),
+                   "Content-Disposition": "attachment; filename*=UTF-8''" + quote(body["name"], safe="")}
+        if body.get("path"):
+            self._send_file(Path(body["path"]), fm.mime_of(body["type"]), headers)
+        else:
+            self._reply(200, fm.raw_bytes(body), fm.mime_of(body["type"]).replace("text/html", "text/plain"), headers)
 
     def do_GET(self) -> None:
         if not self._trusted():
@@ -758,6 +802,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(401, {"ok": False, "error": "a family bearer token is required", "items": []})
                 else:
                     self._json(200, mercator_family.agenda(agenda_provider, query.get("from"), query.get("to"), query.get("sphere", "")))
+            elif path in mercator_materials.PATHS:
+                self._serve_material(path, query)
             elif path in mercator_links.GET_PATHS:
                 code, answer, content_type = mercator_links.get(path, query, post_for_links)
                 if isinstance(answer, dict):

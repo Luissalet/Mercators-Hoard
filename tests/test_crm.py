@@ -183,12 +183,11 @@ class CRMTests(unittest.TestCase):
 
     def test_migration_preserves_previous_sales_and_publications(self):
         from hoard_link.sqlkit import Database
-        import publishing
         legacy_path = Path(self.temp.name) / 'legacy.sqlite3'
         old = Database(legacy_path, migrations=mercator.MIGRATIONS[:2])
         with old.tx() as conn:
             conn.execute("INSERT INTO sales(fingerprint,sold_at,product,amount,currency) VALUES ('old','2026-09-01','Modelo','17.50','EUR')")
-            publishing.upsert_post(conn, {'title':'Publicación previa','platform':'x'})
+            conn.execute("INSERT INTO posts(platform,title,created_at,updated_at) VALUES ('x','Publicación previa','2026-09-01','2026-09-01')")
         self.assertEqual(old.schema_version, 2)
         old.close()
         with patch.object(mercator, 'DB', legacy_path):

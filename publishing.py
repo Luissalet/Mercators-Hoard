@@ -55,6 +55,10 @@ CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NU
 """
 
 
+#: The thing of another app a post came from (``hoard://…``); its picture is a copy, so the post keeps it.
+ORIGIN_SCHEMA = "ALTER TABLE posts ADD COLUMN origin_ref TEXT NOT NULL DEFAULT '';"
+
+
 def now_utc() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
@@ -220,7 +224,8 @@ def _row_post(row) -> dict:
             "title": row["title"], "caption": row["caption"], "hashtags": json.loads(row["hashtags"] or "[]"),
             "media_ref": row["media_ref"], "status": row["status"], "scheduled_at": row["scheduled_at"],
             "published_at": row["published_at"], "url": row["url"], "notes": row["notes"],
-            "external_id": row["external_id"], "created_at": row["created_at"], "updated_at": row["updated_at"]}
+            "external_id": row["external_id"], "origin_ref": row["origin_ref"], "created_at": row["created_at"],
+            "updated_at": row["updated_at"]}
     post["text"] = caption_text(post)
     return post
 
@@ -336,7 +341,7 @@ def upsert_post(conn, args: dict) -> tuple[dict, dict | None, bool]:
     if not isinstance(args, dict):
         raise ValueError("Argumentos no válidos")
     known = {"post_id", "platform", "title", "caption", "hashtags", "media_ref", "status", "scheduled_at",
-             "published_at", "url", "notes", "external_id"}
+             "published_at", "url", "notes", "external_id", "origin_ref"}
     unknown = set(args) - known
     if unknown:
         raise ValueError("Campos desconocidos: " + ", ".join(sorted(unknown)))
@@ -349,7 +354,8 @@ def upsert_post(conn, args: dict) -> tuple[dict, dict | None, bool]:
     for name in ("platform", "status"):
         if name in args:
             fields[name] = args[name]
-    for name, limit in (("title", 300), ("caption", 20000), ("media_ref", 2000), ("url", 2000), ("notes", 20000), ("external_id", 200)):
+    for name, limit in (("title", 300), ("caption", 20000), ("media_ref", 2000), ("url", 2000), ("notes", 20000), ("external_id", 200),
+                        ("origin_ref", 500)):
         if name in args:
             fields[name] = _text(args[name], name, limit)
     if "hashtags" in args:
@@ -371,7 +377,7 @@ def upsert_post(conn, args: dict) -> tuple[dict, dict | None, bool]:
     now = now_utc()
     if previous is None:
         defaults = {"title": "", "caption": "", "hashtags": "[]", "media_ref": "", "status": "idea", "scheduled_at": None,
-                    "published_at": None, "url": "", "notes": "", "external_id": ""}
+                    "published_at": None, "url": "", "notes": "", "external_id": "", "origin_ref": ""}
         row = {**defaults, **fields, "created_at": now, "updated_at": now}
         cursor = conn.execute(f"INSERT INTO posts({', '.join(row)}) VALUES ({', '.join('?' for _ in row)})", tuple(row.values()))
         post_id = cursor.lastrowid

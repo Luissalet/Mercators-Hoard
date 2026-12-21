@@ -32,7 +32,8 @@ def _day(value: str, field: str) -> str:
     return value
 
 
-def export_calendar(conn, *, date_from: str = '', date_to: str = '', platform: str = '', q: str = '', base_url: str = '') -> dict:
+def export_calendar(conn, *, date_from: str = '', date_to: str = '', platform: str = '', q: str = '', base_url: str = '',
+                    post_id: int | None = None) -> dict:
     """Export every matching scheduled row, without the list API's pagination cap.
 
     Date bounds refer to the stored calendar day, just like the publishing UI.
@@ -52,6 +53,8 @@ def export_calendar(conn, *, date_from: str = '', date_to: str = '', platform: s
     for row in conn.execute("SELECT * FROM posts WHERE status='scheduled' ORDER BY scheduled_at, id"):
         post = publishing._row_post(row)
         when = post['scheduled_at']
+        if post_id is not None and post['id'] != post_id:
+            continue
         if platform and post['platform'] != platform:
             continue
         if needle and needle not in ' '.join([post['title'], post['caption'], ' '.join(post['hashtags']), post['notes']]).casefold():

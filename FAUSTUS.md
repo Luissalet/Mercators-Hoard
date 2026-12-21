@@ -42,6 +42,10 @@ En una publicación programada o publicada, «Relacionado» consulta todas las e
 
 `post_media_sources`, o `GET /api/posts/media-sources?q=…`, busca material en el ámbito de trabajo de la memoria central. Los resultados incluyen sus direcciones de familia. `post_draft_from_media` usa esa dirección para crear o recuperar la publicación asociada.
 
+## Materiales de otras apps
+
+`post_from_material` prepara un borrador con `path` (foto o vídeo), `text` o `url`; `source` guarda la dirección `hoard://` del original y evita repetir el borrador. `post_attach_media` cambia la foto o el vídeo de una publicación y devuelve cómo deshacerlo. `sales_import_csv` reconoce las columnas por su nombre y devuelve el lote; `sales_batch_undo` lo retira. `website_from_material` sirve una página, una carpeta o un ZIP en este equipo. `crm_company_from_contact` crea la empresa de un contacto y `crm_text_add` guarda un mensaje en una oportunidad o abre una en una empresa. Ninguna publica ni envía nada fuera.
+
 ## Seguimientos comerciales
 
 `crm_summary` y `GET /api/crm/summary` añaden `followups` con los vencidos, los de hoy, los próximos siete días y los que aún no tienen fecha. Cada grupo devuelve su recuento y las diez primeras oportunidades abiertas tras aplicar los filtros. `crm_patch` cambia `due_on` de una oportunidad existente.

@@ -164,7 +164,7 @@ class DashboardTests(unittest.TestCase):
             answer = bridge_calls(port, self.temp.name, [("mercator_catalog", {"untagged": True}), ("mercator_sales", {})])
         tools = answer["tools"]
         self.assertEqual(dump(tools[0])["annotations"]["readOnlyHint"], True)
-        self.assertIn("cuáles", tools[0].description)
+        self.assertIn("cuáles", next(t for t in tools if t.name == "mercator_catalog").description)
         catalog = json.loads(answer["results"][0].content[0].text)
         self.assertEqual((catalog["items"][0]["tags"], catalog["items"][0]["id"]), (0, "Modelo á"))
         self.assertEqual(json.loads(answer["results"][1].content[0].text)["total"], 0)
