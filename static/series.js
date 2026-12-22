@@ -142,7 +142,11 @@ class Series {
     const got = await busy(button, () => api('/api/launches/series/keep', { series_id: this.id, what, ...(items ? { items } : {}) }));
     if (!got) return;
     this.draw(got.series); this.ui.refreshCounts();
-    toast(got.stale ? T(`${got.kept} conservados, ${got.stale} no se han podido aplicar porque la ficha ha cambiado`, `${got.kept} kept, ${got.stale} could not be applied because the listing changed`) : plural(got.kept, 'cambio conservado', 'cambios conservados', 'change kept', 'changes kept'));
+    toast(got.stale ? T(`${got.kept} conservados, ${got.stale} no se han podido aplicar porque la ficha ha cambiado`, `${got.kept} kept, ${got.stale} could not be applied because the listing changed`) : plural(got.kept, 'cambio conservado', 'cambios conservados', 'change kept', 'changes kept'), got.undo.length ? { label: T('Deshacer', 'Undo'), run: () => void this.back(got.undo) } : undefined);
+  }
+  async back(undo) {
+    try { for (const { proposal, changes } of undo) await api(`/api/family/proposals/${proposal}/undo`, { changes }); } catch (error) { fail(error); }
+    this.draw(await api(`/api/launches/series/${this.id}`)); this.ui.refreshCounts();
   }
   async tell(what, button) {
     const got = await busy(button, () => api(`/api/launches/series/${what}`, { series_id: this.id }));

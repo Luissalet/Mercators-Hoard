@@ -180,8 +180,13 @@ class SeriesTests(LaunchCase):
         self.assertGreater(shown["waiting"], 5)
         self.assertTrue(shown["proposed"]["cover"].startswith("/api/family/proposals/blob/"))
         self.assertTrue(shown["proposed"]["price"] and not shown["price"])
-        launch_series.keep(series["id"])
+        kept = launch_series.keep(series["id"])
         self.assertNotIn("waiting", self.call("launch_list")["launches"][0])
+        self.assertEqual(sum(len(u["changes"]) for u in kept["undo"]), shown["waiting"])
+        for u in kept["undo"]:
+            mercator_proposals.store().undo(u["proposal"], u["changes"])
+        again = self.call("launch_list")["launches"][0]
+        self.assertEqual((again["waiting"], again["photos"], again["price"]), (shown["waiting"], 0, ""))
 
     def test_launches_that_already_have_their_file(self):
         launch = self.call("launch_create", path=str(self.model), title="Torre del faro")["launch"]

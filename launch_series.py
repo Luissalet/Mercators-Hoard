@@ -474,7 +474,7 @@ def stop(ident: str, vulcan: Callable[..., dict[str, Any]] = _vulcan) -> dict[st
 def keep(ident: str, only: list[int] | None = None, what: str = "all") -> dict[str, Any]:
     """Keep what is proposed in every piece of a series, or in some. ``what``: all, photos, texts, price or files."""
     import mercator_proposals
-    store, kept, stale = mercator_proposals.store(), 0, 0
+    store, kept, stale, undo = mercator_proposals.store(), 0, 0, []
     for item in get(ident)["items"]:
         if not item.get("ref") or (only and item["n"] not in only):
             continue
@@ -484,7 +484,9 @@ def keep(ident: str, only: list[int] | None = None, what: str = "all") -> dict[s
             if wanted:
                 got = store.decide(proposal["id"], keep=wanted)
                 kept, stale = kept + len(got.get("kept") or []), stale + len(got.get("stale") or [])
-    return {"ok": True, "kept": kept, "stale": stale, "series": get(ident)}
+                if got.get("kept"):
+                    undo.append({"proposal": proposal["id"], "changes": got["kept"]})
+    return {"ok": True, "kept": kept, "stale": stale, "undo": undo, "series": get(ident)}
 
 
 def _is(change: dict[str, Any], what: str) -> bool:
