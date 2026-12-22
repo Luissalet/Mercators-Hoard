@@ -8,6 +8,7 @@ globalThis.location = { search: '?lang=es', pathname: '/', hash: '' };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.document = { documentElement: {} };
 globalThis.window = globalThis;
+globalThis.customElements = { whenDefined: () => new Promise(() => {}) };
 const modules = readdirSync(STATIC).filter((f) => f.endsWith('.js') && f !== 'theme.js');
 const ui = await import(new URL('ui.js', STATIC));
 
@@ -50,4 +51,10 @@ test('a CSV heading is split whatever its separator and quotes', async () => {
   const { header } = await import(new URL('sales.js', STATIC));
   assert.deepEqual(header('\uFEFFFecha;"Producto; pieza";Importe\n1;2;3'), ['Fecha', 'Producto; pieza', 'Importe']);
   assert.deepEqual(header('date,"a ""b""",amount'), ['date', 'a "b"', 'amount']);
+});
+
+test('how long a print takes and what a series is doing read at a glance', async () => {
+  const { lasts, step } = await import(new URL('series.js', STATIC));
+  assert.deepEqual([20, 710, 7284, 36000].map(lasts), ['1 min', '12 min', '2 h 01 min', '10 h 00 min']);
+  assert.deepEqual(['photos 3/10', 'listing', ''].map(step), ['Fotos, 3 de 10', 'Ficha', 'Empezando']);
 });

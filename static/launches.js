@@ -213,18 +213,20 @@ class Bench {
 
   /** What a proposal would add to the photos: seen here as pictures, and kept or discarded one by one or all together. */
   async proposed() {
-    const { proposals = [] } = await api(`/api/family/proposals?uri=${encodeURIComponent(this.launch.ref)}`).catch(() => ({})), found = [];
-    for (const { id } of proposals) {
-      const got = await api(`/api/family/proposals/${id}`).catch(() => null);
-      for (const c of (got?.proposal || got)?.changes || []) if (c.status === 'pending' && c.op === 'insert' && ['photo', 'clip'].includes(c.after?.role)) found.push({ id: c.id, proposal: id, role: c.after.role, url: `/api/family/proposals/blob/${c.after.$blob}`, name: c.label || c.after.name || '' });
-    }
-    if (!found.length || !this.view.live()) return;
-    this.offered = found; this.drawPhotos();
+    await customElements.whenDefined('hoard-proposal');
+    const store = this.store = window.hoardProposals.store(this.launch.ref);
+    const look = () => {
+      if (!this.view.live() || !this.photos.isConnected) return void off?.();
+      const found = store.pending.filter((c) => c.op === 'insert' && ['photo', 'clip'].includes(c.after?.role)).map((c) => ({ id: c.id, role: c.after.role, url: `/api/family/proposals/blob/${c.after.$blob}`, name: c.label || c.after.name || '' }));
+      if (found.map((o) => o.id).join() !== this.offered.map((o) => o.id).join()) { this.offered = found; this.drawPhotos(); }
+    };
+    const off = store.subscribe(look); look();
   }
   async decide(some, how, button) {
-    const by = Map.groupBy ? Map.groupBy(some, (o) => o.proposal) : some.reduce((all, o) => all.set(o.proposal, [...(all.get(o.proposal) || []), o]), new Map());
-    const got = await busy(button, async () => { await this.save.now(); for (const [id, list] of by) await api(`/api/family/proposals/${id}/decide`, { [how]: list.map((o) => o.id) }); return true; });
-    if (got) document.dispatchEvent(new CustomEvent('hoard-proposal-applied'));
+    const done = await busy(button, async () => { await this.save.now(); return this.store.decide({ [how]: some.map((o) => o.id) }); });
+    if (!done) return;
+    if (this.store.error) return void toast(this.store.error === 'offline' ? T('Mercator no responde. Reintenta.', 'Mercator is not answering. Retry.') : this.store.error);
+    toast(how === 'keep' ? plural(some.length, 'conservada', 'conservadas', 'kept', 'kept') : T('Descartada', 'Discarded'), { label: T('Deshacer', 'Undo'), run: () => void this.store.undo() });
   }
   async near() {
     const { things = [] } = await api(`/api/launches/${this.id}/nearby`).catch(() => ({}));
@@ -251,6 +253,7 @@ class Bench {
     if (got) { this.set(got.launch); toast(plural(got.created.length, 'publicación en el calendario', 'publicaciones en el calendario', 'post in the calendar', 'posts in the calendar')); }
   }
 }
+customElements.whenDefined('hoard-proposal').then(() => { window.hoardProposals.describe = (value) => (value?.$blob && value.role === 'photo' ? h('img', { src: `/api/family/proposals/blob/${value.$blob}`, alt: value.name || '', loading: 'lazy', style: 'display:block;height:84px;border-radius:2px' }) : null); });
 const sign = (currency) => ({ EUR: '€', USD: '$', GBP: '£' }[currency] || currency);
 export const comma = (value) => (Number(value) ? String(value).replace(/[.]0+$/, '').replace('.', T(',', '.')) : '');
 export const mini = (post) => (post.media_ref && !post.media_ref.includes('://') ? (/\.(mp4|webm|mov|m4v)$/i.test(post.media_ref) ? h('video.m-mini', { src: `/api/posts/${post.id}/media`, preload: 'metadata', muted: true }) : h('img.m-mini', { src: `/api/posts/${post.id}/media?v=${encodeURIComponent(post.updated_at)}`, alt: '', loading: 'lazy' })) : post.media_ref?.startsWith('hoard://') ? h('hoard-preview.m-mini', { uri: post.media_ref, small: true }) : h('span.m-mini.vacia'));

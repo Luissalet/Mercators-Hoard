@@ -92,6 +92,9 @@ def _words(name: str) -> list[str]:
     return re.findall(r"\d+(?:[.,x×]\d+)*(?:mm|cm)?|[^\W\d_]+", name)
 
 
+FIRST = {"faceted", "tall", "wide", "narrow", "thin", "small", "large", "big", "round", "square", "mini", "low", "long", "short"}    # before the noun in English
+
+
 def titles(facts: dict[str, Any]) -> tuple[str, str]:
     """The name with its accents and what it is, in both languages. A word nobody knows stays as the name of the design."""
     kind, found = facts["kind"], _words(facts["name"])
@@ -102,7 +105,11 @@ def titles(facts: dict[str, Any]) -> tuple[str, str]:
     spanish = spanish[:1].upper() + spanish[1:]
     core = {f for w in plain(kind["es"]).split() for f in (w, w.rstrip("s"))} - JOIN
     if kind["id"] not in ("piece", "figure") and not core & {f.rstrip("s") for f in flat} | (core & set(flat)):
-        spanish = f"{kind['es'][:1].upper() + kind['es'][1:]} {spanish}"
+        said = {plain(w).strip() for w in kind["en"].split()}                # «clip cable 6mm» is «sujetacables 6mm», not both
+        own = [w for f, w in zip(flat, es) if f not in said and plain(WORDS.get(f) or "").strip() not in said]
+        while own and plain(own[0]).strip() in JOIN:
+            own.pop(0)
+        spanish = " ".join([kind["es"][:1].upper() + kind["es"][1:], *own])
     if facts.get("assembled") and len(facts["files"]) == 2 and any("plato" in plain(f["name"]) or "saucer" in plain(f["name"]) for f in facts["files"]):
         spanish += " con plato"
     english_kind = [w.capitalize() for w in kind["en"].split()]
@@ -116,7 +123,7 @@ def titles(facts: dict[str, Any]) -> tuple[str, str]:
             continue
         rest.append((said or w).replace("-", " "))
     numbers = [r for r in rest if r[:1].isdigit()]
-    names = [r.capitalize() if r.islower() else r for r in rest if not r[:1].isdigit()]
+    names = sorted((r.capitalize() if r.islower() else r for r in rest if not r[:1].isdigit()), key=lambda r: r.lower() not in FIRST)
     if kind["id"] in ("piece", "figure"):
         english = " ".join([*names, *numbers]) or " ".join(english_kind)
     else:
