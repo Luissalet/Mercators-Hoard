@@ -173,6 +173,16 @@ class SeriesTests(LaunchCase):
         self.call("launch_update", launch_id=first["launch_id"], rights_ok=True)
         self.assertNotIn("rights", [s["id"] for s in launch_series.get(series["id"])["stands_out"]])
 
+    def test_the_shelf_tells_what_waits_to_be_decided(self):
+        _, series = self.begin(["Maceta Duna"])
+        self.finish(series["id"])
+        shown = self.call("launch_list")["launches"][0]
+        self.assertGreater(shown["waiting"], 5)
+        self.assertTrue(shown["proposed"]["cover"].startswith("/api/family/proposals/blob/"))
+        self.assertTrue(shown["proposed"]["price"] and not shown["price"])
+        launch_series.keep(series["id"])
+        self.assertNotIn("waiting", self.call("launch_list")["launches"][0])
+
     def test_launches_that_already_have_their_file(self):
         launch = self.call("launch_create", path=str(self.model), title="Torre del faro")["launch"]
         vulcan = FakeVulcan(self.root, ["faro"])

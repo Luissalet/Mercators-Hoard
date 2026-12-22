@@ -371,6 +371,11 @@ def launch_plan_posts(args: dict) -> dict:
     return {**result, "launch_id": result["launch"]["id"], "ref": result["launch"]["ref"], "posts": [{"id": p["id"], "ref": p["ref"], "platform": p["platform"], "scheduled_at": p["scheduled_at"]} for p in made]}
 
 
+def launch_list(args: dict) -> dict:
+    import launch_series
+    return launch_series.with_waiting(_launch(lambda c, d: launches.listing(c, d, status=args.get("status") or "", q=args.get("q") or "", limit=int(args.get("limit") or 200)), write=False))
+
+
 def launch_series_package(args: dict) -> dict:
     import launch_series
     target = launch_series.package(args["series_id"])
@@ -909,7 +914,7 @@ TOOLS.extend([
     {"name": "launch_list", "description": "Launches in preparation or on sale, with what each one is missing. Read-only.\n"
      "Lista los lanzamientos: qué se va a poner a la venta y qué le falta a cada uno.",
      "inputSchema": _schema({"status": {"type": "string", "enum": list(launches.STATUSES)}, "q": STRING, "limit": INTEGER}),
-     "annotations": _ann(True), "run": lambda a: _launch(lambda c, d: launches.listing(c, d, status=a.get("status") or "", q=a.get("q") or "", limit=int(a.get("limit") or 200)), write=False)},
+     "annotations": _ann(True), "run": launch_list},
     {"name": "launch_get", "description": "One launch: listing, files, posts, price and checks. Read-only.\nUn lanzamiento entero, con sus cuentas y lo que falta.",
      "inputSchema": _schema({"launch_id": INTEGER}, ["launch_id"]),
      "annotations": _ann(True), "run": lambda a: _launch_done(_launch(lambda c, d: launches.get(c, d, a["launch_id"]), write=False))},

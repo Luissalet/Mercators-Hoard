@@ -229,6 +229,7 @@ a{color:inherit}
   .h-herr>.m-fijo{order:-1}
   .m-tratos :is(td,th):is(:nth-child(2),:nth-child(3),:nth-child(5)):not([colspan]),.m-lista :is(td,th):is(:nth-child(2),:nth-child(3),:nth-child(5)):not([colspan]),.m-catalogo :is(td,th):is(:nth-child(3),:nth-child(4)),.m-ventas :is(td,th):nth-child(4),.m-buzon :is(td,th):nth-child(3){display:none}
   .m-tratos td{max-width:190px}.m-buzon td{max-width:150px}
+  .h-herr.m-dobla{flex-wrap:wrap;height:auto;padding-block:6px;row-gap:6px;overflow:visible}.m-dobla>.h-btn-1{position:static}
   .m-ancha{display:none!important}.m-serie .m-nom b{max-width:34vw}.m-tira-s button{height:44px;min-width:44px}.m-si{min-height:44px}
   .h-herr .h-campo{width:150px;flex:none}.h-herr>.h-sel{flex:none;max-width:150px}.h-lateral .h-fila{height:44px}
   .m-balda{padding:14px;gap:20px 14px}.m-balda .h-cosa{max-width:calc(50% - 7px)}.m-balda .h-cosa img{height:118px;max-width:100%}.m-balda .h-cosa .nada{height:118px;width:118px}

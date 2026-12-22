@@ -11,11 +11,11 @@ export async function render(ui, view) {
   ui.main.replaceChildren(loading());
   const [{ launches }, folders] = await Promise.all([shown === 'series' ? { launches: [] } : api(`/api/launches?status=${shown === 'all' ? '' : shown}`), series.all()]);
   if (!view.live()) return;
-  const tools = h('div.h-herr', seg(T('Cuáles', 'Which'), [['preparing', T('En preparación', 'In preparation')], ['out', T('A la venta', 'On sale')], ['archived', T('Archivados', 'Archived')], ['series', T('Series', 'Series')]], shown, (id) => { shown = id; void render(ui, view); }),
+  const tools = h('div.h-herr.m-dobla', seg(T('Cuáles', 'Which'), [['preparing', T('En preparación', 'In preparation')], ['out', T('A la venta', 'On sale')], ['archived', T('Archivados', 'Archived')], ['series', T('Series', 'Series')]], shown, (id) => { shown = id; void render(ui, view); }),
     h('span.h-crece'), btn(T('Preparar una carpeta', 'Prepare a folder'), () => void series.prepare(ui)), btn(T('Preparar lanzamiento', 'Prepare a launch'), () => void create(ui), { class: 'h-btn-1', icon: 'plus' }));
   const shelf = launches.length ? h('div.h-cosas.m-balda', launches.map((l) => h('button.h-cosa', { type: 'button', 'aria-selected': 'false', ...thing(l.ref, 'product', l.title), onclick: () => ui.go(`lanzamiento-${l.id}`) },
-    l.cover ? h('img', { src: l.cover, alt: '', loading: 'lazy' }) : h('span.nada', T('Sin fotos', 'No photos')),
-    h('b', l.title), h('small', h('span', l.price ? money(l.price, l.currency) : T('Sin precio', 'No price')), h('span', state(l))))))
+    l.cover || l.proposed?.cover ? h('img', { src: l.cover || l.proposed.cover, alt: '', loading: 'lazy' }) : h('span.nada', T('Sin fotos', 'No photos')),
+    h('b', l.title), h('small', h('span', l.price || l.proposed?.price ? money(l.price || l.proposed.price, l.currency) : T('Sin precio', 'No price')), h('span', state(l))))))
     : empty({ preparing: T('No hay nada en preparación', 'Nothing in preparation'), out: T('Nada a la venta todavía', 'Nothing on sale yet'), archived: T('No hay archivados', 'Nothing archived') }[shown], shown === 'preparing' && btn(T('Preparar lanzamiento', 'Prepare a launch'), () => void create(ui)));
   const wheel = h('div.h-rueda', shown === 'series' ? series.shelf(ui, folders) : shelf);
   dropZone(wheel, async (files) => { for (const file of files) await fromFile(ui, file); });
@@ -23,7 +23,7 @@ export async function render(ui, view) {
   view.status = () => shown === 'series' ? ui.status(plural(folders.length, 'serie', 'series', 'series', 'series')) : ui.status(plural(launches.length, 'lanzamiento', 'lanzamientos', 'launch', 'launches'), launches.length ? T(`${launches.filter((l) => !l.missing.length).length} listos para subir`, `${launches.filter((l) => !l.missing.length).length} ready to upload`) : null);
   view.status();
 }
-const state = (l) => (l.status === 'out' ? (l.next_post ? T(`publica ${far(l.next_post)}`, `posts ${far(l.next_post)}`) : T('a la venta', 'on sale')) : l.missing.length ? T(`faltan ${l.missing.length}`, `${l.missing.length} missing`) : T('listo', 'ready'));
+const state = (l) => (l.status === 'out' ? (l.next_post ? T(`publica ${far(l.next_post)}`, `posts ${far(l.next_post)}`) : T('a la venta', 'on sale')) : l.waiting ? T(`${l.waiting} por decidir`, `${l.waiting} to decide`) : l.missing.length ? T(`faltan ${l.missing.length}`, `${l.missing.length} missing`) : T('listo', 'ready'));
 export const refresh = (ui, view) => (view.args.series || open?.dirty?.() ? undefined : render(ui, view));
 
 // ---- starting one

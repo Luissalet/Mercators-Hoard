@@ -210,6 +210,18 @@ def _waiting(store: Any, uri: str) -> dict[str, Any]:
     return out
 
 
+def with_waiting(found: dict[str, Any]) -> dict[str, Any]:
+    """The shelf also tells what is proposed for each launch and not decided yet: how much, its cover and its price."""
+    import mercator_proposals
+    store = mercator_proposals.store()
+    undecided = {p["uri"] for p in store.list(limit=500)["proposals"] if p["counts"]["pending"]}
+    for launch in found["launches"]:
+        if launch["ref"] in undecided:
+            waiting = _waiting(store, launch["ref"])
+            launch |= {"waiting": waiting["count"], "proposed": {k: waiting[k] for k in ("title", "cover", "price") if waiting[k]}}
+    return found
+
+
 def stands_out(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """What a person would notice looking at the whole series at once: two titles alike, a price out of line, pieces with a problem."""
     ready = [i for i in items if i.get("launch_id") and i.get("title")]

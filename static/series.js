@@ -71,7 +71,7 @@ class Series {
   constructor(ui, view, data) {
     Object.assign(this, { ui, view, id: data.id, rows: new Map(), at: null, shot: 0, seen: '' });
     ui.title(data.title);
-    this.tools = h('div.h-herr'); this.notes = h('div.m-notas'); this.body = h('tbody');
+    this.tools = h('div.h-herr.m-dobla'); this.notes = h('div.m-notas'); this.body = h('tbody');
     ui.main.replaceChildren(this.tools, this.notes, h('div.h-rueda', arrows(h('table.h-tabla.m-serie', h('thead', h('tr', h('th', T('Pieza', 'Piece')), h('th.m-ancha', T('Impresión', 'Print')), h('th.h-num.m-ancha', T('Material', 'Material')), h('th.h-num.m-ancha', T('Tiempo', 'Time')), h('th.h-num', T('Precio', 'Price')), h('th', T('Estado', 'State')))), this.body))));
     view.status = () => this.status();
     this.draw(data); this.follow();
