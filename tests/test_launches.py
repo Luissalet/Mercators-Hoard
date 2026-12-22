@@ -176,6 +176,26 @@ class ProposalTests(LaunchCase):
             self.request(port, f"/api/family/proposals/{shown['id']}/undo", {"changes": [by["title"]]}, agent=False)
             self.assertEqual(self.call("launch_get", launch_id=launch["id"])["launch"]["title"], "Torre del faro")
 
+    def test_what_an_agent_writes_at_once_is_taken_back_and_what_came_later_stays(self):
+        launch = self.full()
+        mercator_family.configure(self.data)
+        with running_server() as port:
+            head = {"X-Agent-Id": "cursor", "X-Agent-Session": "s3"}
+            ask = lambda name, **a: self.request(port, "/api/agent/call", {"name": name, "arguments": a, "reason": "Baja el precio"}, **head)  # noqa: E731
+            ask("launch_update", launch_id=launch["id"], title="Torre de dados del faro", price="7.50")
+            ask("launch_get", launch_id=launch["id"])
+            [line] = self.request(port, "/api/agent/changes")["changes"]
+            self.assertEqual((line["agent"], line["session"], line["reason"], {s["path"]: s["after"] for s in line["steps"]}),
+                             ("cursor", "s3", "Baja el precio", {"title": "Torre de dados del faro", "price": "7.50"}))
+            self.call("launch_update", launch_id=launch["id"], price="8.00")                             # the person, afterwards
+            select = {"ids": [line["id"]]}
+            plan = self.request(port, "/api/agent/changes/plan", {"select": select})
+            self.assertEqual((plan["counts"]["back"], plan["counts"]["conflicts"]), (1, 1))
+            self.request(port, "/api/agent/changes/apply", {"op": "x", "select": select, "digest": plan["digest"]})
+            now = self.call("launch_get", launch_id=launch["id"])["launch"]
+            self.assertEqual((now["title"], now["price"]), ("Torre del faro", "8.00"))
+            self.assertEqual(self.request(port, "/api/agent/changes", agent=False)["code"], "unauthorized")
+
     def test_a_post_and_a_deal_can_be_proposed(self):
         post = self.call("post_upsert", platform="x", title="Moneda", caption="Uno. Dos. Tres.")["post"]
         company = self.call("crm_company_save", name="Ludoteca")["company"]

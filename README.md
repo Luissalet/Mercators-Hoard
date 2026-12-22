@@ -104,7 +104,7 @@ Events include `mercator.post.scheduled`, `mercator.post.published`, `mercator.p
 
 **Materials.** Launches, posts, products, websites, form submissions, clients, deals and sales batches are listed, previewed and exported to the rest of the family (`GET /api/family/things`, `/api/family/things/preview`, `/api/family/material`). A photo, a clip, a text or a link from any app becomes a draft post with its own copy of the file (`post_from_material`, `post_attach_media`); a sales table becomes a batch that can be taken back (`sales_import_csv`, `sales_batch_undo`); a page is served at a local address (`website_from_material`); a contact becomes a company and a message goes to a deal (`crm_company_from_contact`, `crm_text_add`). Nothing is sent outside this computer.
 
-**Proposals.** Posts, launches and client records take changes proposed by other apps or by the model (`post_upsert`, `post_schedule`, `launch_update`, `crm_patch`, rehearsed): they are shown in place and nothing is written until they are accepted (`/api/family/proposals`).
+**Proposals.** Posts, launches and client records take changes proposed by other apps or by the model (`post_upsert`, `post_schedule`, `launch_update`, `crm_patch`, rehearsed): they are shown in place and nothing is written until they are accepted (`/api/family/proposals`). What an agent writes at once in them is noted field by field, and the Hub's Changes page takes it back without touching what you edited later (`/api/agent/changes`).
 
 **Open by URI.** The manifest declares addresses for launches, products, posts, companies, deals, websites and sales batches. Each link opens and focuses the item, with an action to copy its address. Family agenda follow-ups open their deal.
 

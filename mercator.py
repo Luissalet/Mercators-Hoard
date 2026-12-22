@@ -40,7 +40,7 @@ import mercator_proposals
 import post_csv
 import publishing
 import website_publishing
-from hoard_link import fam_gestures
+from hoard_link import fam_gestures, fam_undo
 from hoard_link import guard
 from hoard_link import money as hl_money
 from hoard_link.sqlkit import Database
@@ -858,6 +858,8 @@ class Handler(BaseHTTPRequestHandler):
                                                              int(query.get("offset", 0)), query.get("state", ""),
                                                              query.get("source", ""), query.get("reference", ""))
                 self._json(200, result)
+            elif path == fam_undo.ROUTE:
+                self._undo("GET", path)
             elif path == "/api/agent/tools":
                 import agent_tools
                 self._json(200, {"instructions": agent_tools.INSTRUCTIONS, "tools": agent_tools.tool_catalog()})
@@ -927,6 +929,16 @@ class Handler(BaseHTTPRequestHandler):
         except (sqlite3.Error, OSError) as exc:
             self._json(500, {"error": "No se pudieron leer los datos locales. Reintenta.", "code": type(exc).__name__})
 
+    def _undo(self, method: str, path: str) -> None:
+        """What agents changed in posts, launches and the CRM, and undoing it: the Hub asks (``hoard_link/fam_undo.py``)."""
+        if not mercator_family.bearer_ok(self.headers.get("Authorization", "")):
+            self._json(401, {"ok": False, "error": "Invalid MCP token.", "code": "unauthorized"})
+            return
+        size = int(self.headers.get("Content-Length") or 0) if method == "POST" else 0
+        raw = self.rfile.read(size) if 0 < size <= fam_gestures.MAX_BODY else b""
+        body, status = fam_undo.serve(mercator_proposals.store().changes, method, path, urlsplit(self.path).query, raw) or ({"ok": False, "code": "not_found"}, 404)
+        self._json(status, body)
+
     def _post_agent_call(self) -> None:
         import agent_tools
         if not mercator_family.bearer_ok(self.headers.get("Authorization", "")):
@@ -942,7 +954,8 @@ class Handler(BaseHTTPRequestHandler):
             result = mercator_proposals.call(name, arguments, {k.lower(): v for k, v in self.headers.items()}, body,
                                              bool(tool) and not tool["annotations"].get("readOnlyHint")) if tool or name.startswith("proposal_") else None
             if result is None:
-                result = agent_tools.call_tool(name, arguments)
+                run = lambda: agent_tools.call_tool(name, arguments)  # noqa: E731
+                result = mercator_proposals.recorded(tool, arguments, self.headers, body, run) if tool else run()
             ok = True
             self._json(200, result)
         except mercator_proposals.AppError as exc:
@@ -974,6 +987,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/agent/call":
             self._post_agent_call()
+            return
+        if path.startswith(fam_undo.ROUTE + "/"):
+            self._undo("POST", path)
             return
         query = {key: values[0] for key, values in parse_qs(urlsplit(self.path).query).items()}
         try:

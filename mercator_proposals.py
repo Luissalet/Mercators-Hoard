@@ -110,6 +110,13 @@ def _things(name: str, arguments: dict[str, Any], _result: Any) -> list[str]:
     return []
 
 
+def recorded(tool: dict[str, Any], arguments: Any, headers: Any, body: dict[str, Any], run: Any) -> Any:
+    """Run an agent's call and write down what it changed, so that the person can take it back from the Hub."""
+    return store().changes.around(tool["name"], arguments if isinstance(arguments, dict) else {}, run, read_only=bool(tool["annotations"].get("readOnlyHint")),
+                                  agent=str(headers.get("X-Agent-Id") or body.get("caller") or "")[:80], session=str(headers.get("X-Agent-Session") or "")[:120],
+                                  reason=str(body.get("reason") or "")[:300])
+
+
 def store() -> fp.Proposals:
     """The proposals of the store in use (tests point the app at other folders)."""
     import agent_tools
