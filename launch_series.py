@@ -63,6 +63,8 @@ def _vulcan(tool: str, args: dict[str, Any], timeout: float = 60.0) -> dict[str,
     import mercator_family
     got = mercator_family.call("vulcan", tool, args, timeout=timeout)
     if not got.get("ok"):
+        if got.get("status") is None:
+            return {"ok": False, "error": "El Hub no responde. Enciéndelo para seguir"}
         return {"ok": False, "error": "Vulcan no responde: " + str(got.get("error") or "¿está encendido?")[:240]}
     result = got.get("result")
     if isinstance(result, str):
@@ -117,7 +119,7 @@ def start(args: dict[str, Any], vulcan: Callable[..., dict[str, Any]] = _vulcan)
     ask = {k: args[k] for k in ("folder", "paths", "ids", "group", "look", "photos", "video_seconds", "material", "layer_mm", "infill_pct", "walls", "nozzle_mm", "kind", "device", "samples", "size", "threads", "slice") if args.get(k) not in (None, "")}
     ids = [launches._id(i) for i in args.get("launch_ids") or []]
     if ids:
-        settings["launch_ids"], ask["paths"] = ids, []
+        settings["launch_ids"], ask["paths"], ask["names"] = ids, [], []
         with _m().reading() as conn:
             for ident in ids:
                 launch = launches.get(conn, _m().DATA, ident, deep=False)
@@ -126,13 +128,15 @@ def start(args: dict[str, Any], vulcan: Callable[..., dict[str, Any]] = _vulcan)
                 if not found:
                     raise ValueError(f"«{launch['title']}» no tiene ninguna pieza 3D")
                 ask["paths"].append(str(found[0].resolve()))
+                ask["names"].append(launch["title"])
     if not (ask.get("folder") or ask.get("paths") or ask.get("ids")):
         raise ValueError("Indica una carpeta, unos archivos o unas piezas de Vulcan")
     got = vulcan("product_prepare", {**ask, "title": str(args.get("title") or "")[:160]}, 120.0)
     if not got.get("ok"):
         raise ValueError(got["error"])
     job, now, ident = got["job"], publishing.now_utc(), uuid.uuid4().hex[:12]
-    title = str(args.get("title") or "").strip() or job["title"]
+    names = ask.get("names") or []
+    title = str(args.get("title") or "").strip() or (names[0] if len(names) == 1 else f"{names[0]} y {len(names) - 1} más" if names else job["title"])
     with _m().session() as conn:
         conn.execute("INSERT INTO launch_series(id, title, state, job, settings, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", (ident, title[:160], "running", job["id"], json.dumps(settings), now, now))
         for item in job["items"]:
@@ -272,7 +276,10 @@ def take(product: dict[str, Any], settings: dict[str, Any], *, series: str = "",
     m, key = _m(), _key(product)
     with m.reading() as conn:
         sales = _sales(conn)
+        called = {r["sha256"]: r["name"] for r in conn.execute("SELECT sha256, name FROM launch_files WHERE launch_id=?", (launch_id,))} if launch_id else {}
         known = conn.execute("SELECT id FROM launches WHERE origin_key=? AND status!='archived' ORDER BY id LIMIT 1", (key,)).fetchone() if not launch_id else None
+    if called:                                  # its files have a name of their own here, not the one they are kept under
+        product = {**product, "files": [{**f, "name": called.get(hashlib.sha256(Path(f["path"]).read_bytes()).hexdigest(), f["name"])} for f in product["files"]]}
     written = writer.write(product, sales=sales, policy=settings, licence=settings.get("licence") or "personal")
     if settings.get("model"):
         written = writer.better(product, written, ask or _model, product["photos"][0]["path"] if product["photos"] else "")

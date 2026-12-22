@@ -179,6 +179,7 @@ class SeriesTests(LaunchCase):
         with mock.patch.object(mercator_family, "call", vulcan), mock.patch.object(launch_series, "follow", lambda: None):
             series = launch_series.start({"launch_ids": [launch["id"]]})
             self.assertTrue(Path(vulcan.asked[0][1]["paths"][0]).is_file())
+            self.assertEqual((vulcan.asked[0][1]["names"], series["title"]), (["Torre del faro"], "Torre del faro"))
             item = self.finish(series["id"])["items"][0]
         self.assertEqual((item["launch_id"], item["title"]), (launch["id"], "Torre del faro"))
         with self.assertRaises(ValueError):
