@@ -525,11 +525,21 @@ def background_refresh(stop: threading.Event) -> None:
 
 
 STATIC_FILES = {
-    # One interface: the addresses of the former pages open the same section of it.
-    **{path: ("index.html", "text/html; charset=utf-8") for path in ("/", "/index.html", "/publicacion", "/publicacion.html", "/websites")},
-    "/mercator.css": ("mercator.css", "text/css; charset=utf-8"),
-    **{f"/{name}.js": (f"{name}.js", "text/javascript; charset=utf-8") for name in (
-        "theme", "ui", "shell", "launches", "series", "posts", "catalog", "sales", "crm", "sites", "visits", "projects")},
+    "/catalog-preview.js": ("catalog-preview.js", "text/javascript; charset=utf-8"),
+    "/campaign.js": ("campaign.js", "text/javascript; charset=utf-8"),
+    "/copilot-context.js": ("copilot-context.js", "text/javascript; charset=utf-8"),
+    "/family-view.js": ("family-view.js", "text/javascript; charset=utf-8"),
+    "/crm.js": ("crm.js", "text/javascript; charset=utf-8"),
+    "/crm.css": ("crm.css", "text/css; charset=utf-8"),
+    "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
+    "/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/publicacion": ("publicacion.html", "text/html; charset=utf-8"), "/publicacion.html": ("publicacion.html", "text/html; charset=utf-8"),
+    "/publicacion.js": ("publicacion.js", "text/javascript; charset=utf-8"), "/publicacion.css": ("publicacion.css", "text/css; charset=utf-8"),
+    "/websites": ("websites.html", "text/html; charset=utf-8"),
+    "/websites.js": ("websites.js", "text/javascript; charset=utf-8"),
+    "/websites.css": ("websites.css", "text/css; charset=utf-8"),
+    "/publication-draft.js": ("publication-draft.js", "text/javascript; charset=utf-8"),
 }
 MAX_BODY = 5_000_000
 
