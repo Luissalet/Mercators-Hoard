@@ -171,7 +171,7 @@ def get(ident: str) -> dict[str, Any]:
         out = {k: item[k] for k in ("n", "name", "state", "step", "message", "launch_id", "proposal")}
         if launch:
             facts, waiting = launch["facts"], _waiting(mercator_proposals.store(), launch["ref"])
-            out |= {"title": launch["title"], "cover": launch["cover"] or waiting["cover"], "price": launch["price"] or waiting["price"], "currency": launch["currency"], "waiting": waiting["count"],
+            out |= {"title": launch["title"], "cover": launch["cover"] or waiting["cover"], "price": waiting["price"] or launch["price"], "currency": launch["currency"], "waiting": waiting["count"],
                     "proposed": waiting["title"], "ref": launch["ref"], "status": launch["status"], "verdict": facts.get("verdict"), "grams": facts.get("grams"), "seconds": facts.get("seconds"),
                     "size_mm": facts.get("size_mm"), "source": facts.get("source"), "supports": facts.get("supports"), "price_why": facts.get("price_why"), "clip": waiting["clip"] or next((f["url"] for f in launch["files"] if f["role"] == "clip"), None), "photos": waiting["photos"] or [f["url"] for f in launch["files"] if f["role"] == "photo"][:9],
                     "findings": [x for f in facts.get("files") or [] for x in f["check"]["findings"] if x["level"] != "note"], "rights": facts.get("rights") or [], "rights_ok": bool(facts.get("rights_ok")),
