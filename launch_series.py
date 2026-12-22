@@ -63,7 +63,7 @@ def _vulcan(tool: str, args: dict[str, Any], timeout: float = 60.0) -> dict[str,
     import mercator_family
     got = mercator_family.call("vulcan", tool, args, timeout=timeout)
     if not got.get("ok"):
-        if got.get("status") is None:
+        if got.get("status", 0) is None:
             return {"ok": False, "error": "El Hub no responde. Enciéndelo para seguir"}
         return {"ok": False, "error": "Vulcan no responde: " + str(got.get("error") or "¿está encendido?")[:240]}
     result = got.get("result")
