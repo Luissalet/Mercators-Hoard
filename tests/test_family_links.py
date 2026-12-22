@@ -283,6 +283,10 @@ class RouteTests(Base):
         self.assertEqual(seen[-2:], [("open", "hoard://lumiere/render/r1", None, False, "window"),
                                      ("open", "hoard://lumiere/render/r1", None, True, "browser")])
 
+    def test_the_page_can_ask_and_tell_what_is_wrong_here(self):
+        self.assertEqual(self.get_json("/api/family/faults/here?screen=%2F")[0], 200)
+        self.assertEqual(self.http("GET", "/api/family/faults/nothing")[0], 404)
+
     def test_another_host_or_site_is_refused(self):
         for path in ("/api/family/related?uri=hoard://mercator/post/1", "/api/family/open?uri=hoard://lumiere/render/r1"):
             self.assertEqual(self.http("GET", path, headers={"Host": "evil.example"})[0], 403)

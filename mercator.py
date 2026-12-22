@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import functools
 import hashlib
 import io
 import json
@@ -40,7 +41,7 @@ import mercator_proposals
 import post_csv
 import publishing
 import website_publishing
-from hoard_link import fam_gestures, fam_undo
+from hoard_link import fam_faults, fam_gestures, fam_undo
 from hoard_link import guard
 from hoard_link import money as hl_money
 from hoard_link.sqlkit import Database
@@ -580,6 +581,12 @@ def post_media_file(post_id: int) -> tuple[Path, str] | None:
     return path, kind
 
 
+@functools.lru_cache(maxsize=1)
+def _faults() -> fam_faults.Site | None:
+    """What is told to be wrong here, and its way to the Hub."""
+    return fam_faults.site_of("mercator", ROOT)
+
+
 class Handler(BaseHTTPRequestHandler):
     def _reply(self, code: int, body: bytes, content_type: str, extra_headers: dict | None = None) -> None:
         if content_type.startswith('text/html'):
@@ -679,6 +686,9 @@ class Handler(BaseHTTPRequestHandler):
         found = fam_gestures.serve_file(path) if body is None else None
         if found:
             self._reply(200, found[0], found[1], {"Cache-Control": found[2]})
+            return True
+        if told := fam_faults.serve(_faults(), "GET" if body is None else "POST", path, urlsplit(self.path).query, body or b""):
+            self._json(*told)
             return True
         target = path.removeprefix(fam_gestures.HUB_PATH)
         allowed = fam_gestures.GET_ALLOWED if body is None else fam_gestures.POST_ALLOWED
@@ -995,7 +1005,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self._upload(path, query):
                 return
-            if path.startswith((fam_gestures.HUB_PATH + "/", mercator_proposals.fp.PATH)):
+            if path.startswith((fam_gestures.HUB_PATH + "/", fam_faults.ROUTE + "/", mercator_proposals.fp.PATH)):
                 size = int(self.headers.get("Content-Length") or 0)
                 if not 0 <= size <= fam_gestures.MAX_BODY:
                     raise ValueError("Demasiado grande")
