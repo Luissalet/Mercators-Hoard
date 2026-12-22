@@ -11,6 +11,7 @@ import campaign
 import cults_catalog
 import calendar_export
 import crm
+import launch_writer
 import launches
 import mercator_family
 import mercator_links
@@ -368,6 +369,21 @@ def launch_plan_posts(args: dict) -> dict:
         _after_write(post, None)
     made = result["created"]
     return {**result, "launch_id": result["launch"]["id"], "ref": result["launch"]["ref"], "posts": [{"id": p["id"], "ref": p["ref"], "platform": p["platform"], "scheduled_at": p["scheduled_at"]} for p in made]}
+
+
+def launch_series_package(args: dict) -> dict:
+    import launch_series
+    target = launch_series.package(args["series_id"])
+    return {"ok": True, "path": str(target.resolve()), "name": target.name, "bytes": target.stat().st_size}
+
+
+def _series(name: str) -> Callable[[dict], Any]:
+    def run(args: dict) -> Any:
+        import launch_series
+        known = {"start": lambda: launch_series.start(args), "get": lambda: launch_series.get(args["series_id"]), "list": launch_series.listing, "stop": lambda: launch_series.stop(args["series_id"]),
+                 "resume": lambda: launch_series.go_on(args["series_id"]), "keep": lambda: launch_series.keep(args["series_id"], args.get("items"), args.get("what") or "all")}
+        return known[name]()
+    return run
 
 
 def sales_import_csv(args: dict) -> dict:
@@ -907,7 +923,9 @@ TOOLS.extend([
      "Cambia la ficha, el precio o los costes. status out con url cuando ya esté a la venta; archived para quitarlo de la lista.",
      "inputSchema": _schema({"launch_id": INTEGER, "title": STRING, "description": STRING, "tags": {"type": "array", "items": STRING}, "price": STRING, "currency": STRING,
                              "costs": {"type": "object", "properties": {k: {"type": ["string", "number", "null"]} for k in launches.COST_KEYS}, "additionalProperties": False},
-                             "notes": STRING, "url": STRING, "status": {"type": "string", "enum": list(launches.STATUSES)}}, ["launch_id"]),
+                             "notes": STRING, "url": STRING, "status": {"type": "string", "enum": list(launches.STATUSES)}, "title_en": STRING, "description_en": STRING,
+                             "instructions": STRING, "instructions_en": STRING, "licence": {"type": "string", "enum": ["", *launch_writer.LICENCES]},
+                             "rights_ok": {"type": "boolean", "description": "Only when the person says so: they know the piece shows somebody else's character or brand."}}, ["launch_id"]),
      "annotations": _ann(False, True), "run": lambda a: _launch_done(_launch(lambda c, d: launches.update(c, d, a["launch_id"], {k: v for k, v in a.items() if k != "launch_id"})))},
     {"name": "launch_add", "description": "Add a photo, clip, file, text or another app's thing to a launch (write).\n"
      "Añade material a un lanzamiento; el archivo se copia y el mismo no entra dos veces.",
@@ -932,6 +950,33 @@ TOOLS.extend([
     {"name": "launch_package", "description": "ZIP ready to upload: numbered photos, files, listing and post texts.\n"
      "Prepara el ZIP para subir a la tienda y dice qué le falta.",
      "inputSchema": _schema({"launch_id": INTEGER}, ["launch_id"]), "annotations": _ann(False, True), "run": launch_package},
+    {"name": "launch_prepare", "description": "Photos, video, listing, price and print files for a folder of pieces, as proposals (write, minutes).\n"
+     "Prepara para vender una carpeta de piezas 3D, unas piezas de Vulcan o lanzamientos que ya tienen su archivo: comprueba que se imprimen, hace las fotos y el vídeo, escribe la ficha en español e inglés, "
+     "las etiquetas, las instrucciones, la licencia y el precio, y lo deja todo propuesto en cada lanzamiento, con el mismo estilo en toda la serie. No publica nada. Sinónimos: preparar piezas, fotos de producto, fichas en serie.",
+     "inputSchema": _schema({"folder": {**STRING, "description": "Absolute folder: each file is a product, each folder inside is one product with its parts."}, "paths": {"type": "array", "items": STRING},
+                             "ids": {"type": "array", "items": INTEGER, "description": "Models of Vulcan's library."}, "launch_ids": {"type": "array", "items": INTEGER, "description": "Launches that already have a 3D file."},
+                             "group": {"type": "string", "enum": ["auto", "files", "folders"]}, "title": STRING, "licence": {"type": "string", "enum": list(launch_writer.LICENCES)},
+                             "look": {"type": "object", "description": "style (studio, oak, walnut, stone, night), colors, palette, finish (matte, satin, silk), backdrop. See product_looks of Vulcan."},
+                             "photos": {"type": "array", "items": STRING}, "video_seconds": INTEGER, "price": {**STRING, "description": "One price for all; by default it is worked out from the sales."}, "currency": STRING,
+                             "fee_percent": {"type": "number"}, "factor": {"type": "number", "description": "1.2 raises every price by 20%."}, "least": {"type": "number"}, "material": STRING, "layer_mm": {"type": "number"},
+                             "infill_pct": INTEGER, "walls": INTEGER, "nozzle_mm": {"type": "number"}, "kind": STRING, "device": {"type": "string", "enum": ["cpu", "gpu"]},
+                             "samples": INTEGER, "size": {"type": "array", "items": INTEGER, "description": "Width and height of the photos in pixels."}, "threads": INTEGER, "slice": {"type": "boolean"},
+                             "model": {"type": "boolean", "description": "Let the language model word the listing; every figure is checked against the measured ones."}}),
+     "annotations": _ann(False), "run": _series("start")},
+    {"name": "launch_series_get", "description": "A series of launch_prepare: figures of each piece, what waits and what stands out. Read-only.\n"
+     "Cómo va una serie de piezas y qué tiene cada una; stands_out dice lo que no cuadra entre ellas.",
+     "inputSchema": _schema({"series_id": STRING}, ["series_id"]), "annotations": _ann(True), "run": _series("get")},
+    {"name": "launch_series_list", "description": "The latest series of launch_prepare. Read-only.\nLas últimas series de piezas preparadas.", "inputSchema": _schema({}), "annotations": _ann(True), "run": _series("list")},
+    {"name": "launch_series_keep", "description": "Keep what is proposed across a series: all, photos, texts, price or files (write). Only when the person asks.\n"
+     "Conserva de una vez lo propuesto en todas las piezas o en algunas.",
+     "inputSchema": _schema({"series_id": STRING, "items": {"type": "array", "items": INTEGER}, "what": {"type": "string", "enum": ["all", "photos", "texts", "price", "files"]}}, ["series_id"]),
+     "annotations": _ann(False, True), "run": _series("keep")},
+    {"name": "launch_series_stop", "description": "Stop a series; what is finished stays (write).\nPara una serie; lo que ya está hecho se queda.", "inputSchema": _schema({"series_id": STRING}, ["series_id"]),
+     "annotations": _ann(False, True), "run": _series("stop")},
+    {"name": "launch_series_resume", "description": "Go on with a series that stopped and try again what failed (write).\nSigue una serie parada y repite las piezas que fallaron.",
+     "inputSchema": _schema({"series_id": STRING}, ["series_id"]), "annotations": _ann(False, True), "run": _series("resume")},
+    {"name": "launch_series_package", "description": "One ZIP with a folder for each piece of a series, ready to upload (write).\nUn ZIP con una carpeta por pieza: fotos numeradas, vídeo, archivos, fichas, instrucciones y licencia.",
+     "inputSchema": _schema({"series_id": STRING}, ["series_id"]), "annotations": _ann(False, True), "run": launch_series_package},
     {"name": "post_attach_media", "description": "Give a post another photo or clip, copied from a local file (write).\n"
      "Cambia la foto o el vídeo de una publicación; devuelve cómo deshacerlo.",
      "inputSchema": _schema({"post_id": INTEGER, "path": STRING, "source": STRING}, ["post_id", "path"]),

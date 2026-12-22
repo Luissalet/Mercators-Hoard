@@ -24,6 +24,8 @@ from typing import Any
 from urllib.parse import quote
 
 import catalog_preview
+import launch_rights
+import launch_writer
 import publishing
 from hoard_link import fam_materials as fm
 
@@ -47,7 +49,7 @@ CREATE INDEX launch_posts_launch ON launch_posts(launch_id);
 STATUSES = ("preparing", "out", "archived")
 ROLES = ("photo", "clip", "file")
 COST_KEYS = ("grams", "price_kg", "hours", "price_hour", "other", "fee_percent")
-TEXTS = {"title": 300, "description": 20000, "notes": 20000, "url": 2000}
+TEXTS = {"title": 300, "description": 20000, "notes": 20000, "url": 2000, "title_en": 300, "description_en": 20000, "instructions": 20000, "instructions_en": 20000}
 MAX_FILE = 2 * 1024 * 1024 * 1024
 PLAN = ("cults3d", "instagram_post", "instagram_reel", "tiktok", "youtube_short", "x")
 CENT = Decimal("0.01")
@@ -122,6 +124,8 @@ def _row(row: Any) -> dict[str, Any]:
     return {"id": row["id"], "ref": ref_of(row["id"]), "title": row["title"], "description": row["description"], "tags": json.loads(row["tags"]),
             "price": row["price"], "currency": row["currency"], "costs": json.loads(row["costs"]), "notes": row["notes"], "status": row["status"],
             "url": row["url"], "source_ref": row["source_ref"], "product_id": row["product_id"], "website": row["website"],
+            "title_en": row["title_en"], "description_en": row["description_en"], "instructions": row["instructions"], "instructions_en": row["instructions_en"],
+            "licence": row["licence"], "facts": json.loads(row["facts"] or "{}"),
             "revision": row["revision"], "created_at": row["created_at"], "updated_at": row["updated_at"]}
 
 
@@ -184,7 +188,19 @@ def checks(launch: dict[str, Any], data: Path) -> list[dict[str, Any]]:
             amount = f"{loss[worst]:.0f}"
             add("cover", loss[worst] <= 40, f"La portada pierde un {amount} % en {where[0]}", f"The cover loses {amount}% on {where[1]}")
     add("description", words >= 30, f"{words} palabras de descripción" if words else "Sin descripción", f"{words} words of description" if words else "No description")
+    facts = launch["facts"]
+    if facts or launch["description_en"]:
+        there = len(launch["description_en"].split())
+        add("english", there >= 30, f"{there} palabras en inglés" if there else "Sin texto en inglés", f"{there} words in English" if there else "No text in English")
+        add("licence", bool(launch["licence"]), launch_writer.LICENCES[launch["licence"]][0] if launch["licence"] else "Sin licencia", launch_writer.LICENCES[launch["licence"]][1] if launch["licence"] else "No licence")
     add("tags", len(launch["tags"]) >= 5, f"{len(launch['tags'])} etiquetas", f"{len(launch['tags'])} tags")
+    bad = [f for f in facts.get("files") or [] if f["check"]["verdict"] == "no"]
+    if bad:
+        worst = next(x for x in bad[0]["check"]["findings"] if x["level"] == "stop")
+        add("print", False, f"{bad[0]['name']}: {worst['es']}", f"{bad[0]['name']}: {worst['en']}")
+    owned = launch_rights.said(facts.get("rights") or [])
+    if owned:
+        add("rights", bool(facts.get("rights_ok")), owned["es"], owned["en"])
     price = launch.get("pricing") or pricing(launch["price"], launch["costs"])
     if not launch["price"]:
         add("price", False, "Sin precio", "No price")
@@ -219,7 +235,7 @@ def _cover_loss(path: Path) -> dict[str, float] | None:
 # ---------------------------------------------------------------- writes
 
 def fields_of(args: dict[str, Any]) -> dict[str, Any]:
-    known = {*TEXTS, "tags", "price", "currency", "costs", "status", "source_ref", "product_id", "website"}
+    known = {*TEXTS, "tags", "price", "currency", "costs", "status", "source_ref", "product_id", "website", "licence"}
     unknown = set(args) - known
     if unknown:
         raise ValueError("Campos desconocidos: " + ", ".join(sorted(unknown)))
@@ -258,6 +274,10 @@ def fields_of(args: dict[str, Any]) -> dict[str, Any]:
         if args["status"] not in STATUSES:
             raise ValueError("status: " + ", ".join(STATUSES))
         out["status"] = args["status"]
+    if "licence" in args:
+        out["licence"] = str(args["licence"] or "")
+        if out["licence"] and out["licence"] not in launch_writer.LICENCES:
+            raise ValueError("licence: " + ", ".join(launch_writer.LICENCES))
     for name in ("source_ref", "product_id", "website"):
         if name in args:
             out[name] = str(args[name] or "")[:600]
@@ -275,7 +295,10 @@ def update(conn: Any, data: Path, launch_id: Any, args: dict[str, Any]) -> dict[
     before = get(conn, data, launch_id, deep=False)
     if isinstance(args.get("costs"), dict):
         args = {**args, "costs": {**before["costs"], **args["costs"]}}
+    settled = args.pop("rights_ok", None) if "rights_ok" in (args := dict(args)) else None
     fields = fields_of(args)
+    if settled is not None:                     # the person has seen whose character it is and goes on
+        fields["facts"] = json.dumps(before["facts"] | {"rights_ok": bool(settled)}, ensure_ascii=False)
     if fields:
         touch(conn, before["id"], **fields)
     return get(conn, data, before["id"])
@@ -291,15 +314,16 @@ def role_of(type_: str) -> str:
     return "photo" if main == "image" else "clip" if main == "video" else "file"
 
 
-def add_file(conn: Any, data: Path, launch_id: Any, raw: Any, *, name: str = "", source: str = "", role: str = "") -> tuple[dict[str, Any], bool]:
-    """Copy a file into the launch; the same content is kept once. ``(file, added)``."""
+def add_file(conn: Any, data: Path, launch_id: Any, raw: Any, *, name: str = "", source: str = "", role: str = "", suffix: str = "", file_id: str = "") -> tuple[dict[str, Any], bool]:
+    """Copy a file into the launch; the same content is kept once. ``(file, added)``. ``suffix`` for one kept without it."""
     launch = get(conn, data, launch_id, deep=False)
     source_path = Path(str(raw or ""))
     if not source_path.is_absolute() or not source_path.is_file():
         raise ValueError("No se encuentra el archivo: " + str(raw)[:200])
     if source_path.stat().st_size > MAX_FILE:
         raise ValueError("El archivo pasa de 2 GB")
-    type_ = fm.type_of_file(source_path) or "data/zip"
+    suffix = (suffix or source_path.suffix).lower()
+    type_ = fm.type_of_file(Path("x" + suffix)) or "data/zip"
     if role and role not in ROLES:
         raise ValueError("role: " + ", ".join(ROLES))
     role = role or role_of(type_)
@@ -308,8 +332,7 @@ def add_file(conn: Any, data: Path, launch_id: Any, raw: Any, *, name: str = "",
     known = conn.execute("SELECT * FROM launch_files WHERE launch_id=? AND sha256=? AND role=?", (launch["id"], digest, role)).fetchone()
     if known:
         return _file(known), False
-    file_id = uuid.uuid4().hex[:16]
-    suffix = source_path.suffix.lower()
+    file_id = file_id if re.fullmatch(r"[a-f0-9]{16}", file_id) else uuid.uuid4().hex[:16]
     label = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name or source_path.name).strip(" .")[:160] or "archivo"
     if not label.lower().endswith(suffix):
         label += suffix
@@ -425,6 +448,21 @@ def listing_text(launch: dict[str, Any]) -> str:
     return f"{launch['title']}\n\n{price}{launch['description']}{tags}\n"
 
 
+def papers(launch: dict[str, Any]) -> dict[str, str]:
+    """The texts that go in the package besides the listing, each in its file."""
+    out = {}
+    if launch["description_en"]:
+        out["listing-en.txt"] = listing_text({**launch, "title": launch["title_en"] or launch["title"], "description": launch["description_en"]})
+    if launch["instructions"]:
+        out["archivos/instrucciones-de-impresion.txt"] = f"{launch['title']}\n\n{launch['instructions']}\n"
+    if launch["instructions_en"]:
+        out["archivos/print-instructions.txt"] = f"{launch['title_en'] or launch['title']}\n\n{launch['instructions_en']}\n"
+    if launch["licence"]:
+        name, name_en, text, text_en = launch_writer.LICENCES[launch["licence"]]
+        out["archivos/licencia.txt"] = f"{launch['title']}\n{name}\n\n{text}\n\n{launch['title_en'] or launch['title']}\n{name_en}\n\n{text_en}\n"
+    return out
+
+
 def package(data: Path, launch: dict[str, Any], paths: dict[str, Path]) -> Path:
     """A ZIP in upload order: the photos numbered, the files that are sold, the listing and the text of each post."""
     state = json.dumps([launch["revision"], [(p["id"], p["updated_at"]) for p in launch["posts"]]])
@@ -450,10 +488,12 @@ def package(data: Path, launch: dict[str, Any], paths: dict[str, Path]) -> Path:
                 archive.write(paths[file["id"]], name)
                 if file["role"] == "photo":
                     order.append(name)
-            card = {"title": launch["title"], "description": launch["description"], "tags": launch["tags"], "images": order,
+            card = {"title": launch["title_en"] or launch["title"], "description": launch["description_en"] or launch["description"], "tags": launch["tags"], "images": order,
                     **({"price": launch["price"], "currency": launch["currency"]} if launch["price"] else {})}
             archive.writestr("cults3d.json", json.dumps(card, ensure_ascii=False, indent=2))
             archive.writestr("ficha.txt", listing_text(launch))
+            for name, text in papers(launch).items():
+                archive.writestr(name, text)
             if launch["posts"]:
                 archive.writestr("publicaciones.txt", "\n\n".join(
                     f"{p['platform_label']}" + (f", {p['scheduled_at'].replace('T', ' ')}" if p["scheduled_at"] else "") + f"\n{'-' * 40}\n{p['text']}" for p in launch["posts"]) + "\n")

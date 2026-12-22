@@ -1,4 +1,5 @@
 // Launches: the shelf of what is being prepared, and the bench where one is finished.
+import * as series from './series.js';
 import { T, api, ask, btn, busy, copy, copyRef, day, empty, fail, far, h, hour, icon, iconBtn, input, later, loading, menu, money, num, plural, ref, seg, select, size, thing, toast, upload } from './ui.js';
 
 let shown = 'preparing', open = null;
@@ -6,23 +7,24 @@ let shown = 'preparing', open = null;
 export async function render(ui, view) {
   if (view.args.id) return bench(ui, view, view.args.id);
   open = null;
+  if (view.args.series) return series.render(ui, view);
   ui.main.replaceChildren(loading());
-  const { launches } = await api(`/api/launches?status=${shown === 'all' ? '' : shown}`);
+  const [{ launches }, folders] = await Promise.all([shown === 'series' ? { launches: [] } : api(`/api/launches?status=${shown === 'all' ? '' : shown}`), series.all()]);
   if (!view.live()) return;
-  const tools = h('div.h-herr', seg(T('Cuáles', 'Which'), [['preparing', T('En preparación', 'In preparation')], ['out', T('A la venta', 'On sale')], ['archived', T('Archivados', 'Archived')]], shown, (id) => { shown = id; void render(ui, view); }),
-    h('span.h-crece'), btn(T('Preparar lanzamiento', 'Prepare a launch'), () => void create(ui), { class: 'h-btn-1', icon: 'plus' }));
+  const tools = h('div.h-herr', seg(T('Cuáles', 'Which'), [['preparing', T('En preparación', 'In preparation')], ['out', T('A la venta', 'On sale')], ['archived', T('Archivados', 'Archived')], ['series', T('Series', 'Series')]], shown, (id) => { shown = id; void render(ui, view); }),
+    h('span.h-crece'), btn(T('Preparar una carpeta', 'Prepare a folder'), () => void series.prepare(ui)), btn(T('Preparar lanzamiento', 'Prepare a launch'), () => void create(ui), { class: 'h-btn-1', icon: 'plus' }));
   const shelf = launches.length ? h('div.h-cosas.m-balda', launches.map((l) => h('button.h-cosa', { type: 'button', 'aria-selected': 'false', ...thing(l.ref, 'product', l.title), onclick: () => ui.go(`lanzamiento-${l.id}`) },
     l.cover ? h('img', { src: l.cover, alt: '', loading: 'lazy' }) : h('span.nada', T('Sin fotos', 'No photos')),
     h('b', l.title), h('small', h('span', l.price ? money(l.price, l.currency) : T('Sin precio', 'No price')), h('span', state(l))))))
     : empty({ preparing: T('No hay nada en preparación', 'Nothing in preparation'), out: T('Nada a la venta todavía', 'Nothing on sale yet'), archived: T('No hay archivados', 'Nothing archived') }[shown], shown === 'preparing' && btn(T('Preparar lanzamiento', 'Prepare a launch'), () => void create(ui)));
-  const wheel = h('div.h-rueda', shelf);
+  const wheel = h('div.h-rueda', shown === 'series' ? series.shelf(ui, folders) : shelf);
   dropZone(wheel, async (files) => { for (const file of files) await fromFile(ui, file); });
-  ui.main.replaceChildren(tools, wheel);
-  view.status = () => ui.status(plural(launches.length, 'lanzamiento', 'lanzamientos', 'launch', 'launches'), launches.length ? T(`${launches.filter((l) => !l.missing.length).length} listos para subir`, `${launches.filter((l) => !l.missing.length).length} ready to upload`) : null);
+  ui.main.replaceChildren(tools, h('div.m-notas', shown === 'series' ? null : series.running(ui, folders)), wheel);
+  view.status = () => shown === 'series' ? ui.status(plural(folders.length, 'serie', 'series', 'series', 'series')) : ui.status(plural(launches.length, 'lanzamiento', 'lanzamientos', 'launch', 'launches'), launches.length ? T(`${launches.filter((l) => !l.missing.length).length} listos para subir`, `${launches.filter((l) => !l.missing.length).length} ready to upload`) : null);
   view.status();
 }
 const state = (l) => (l.status === 'out' ? (l.next_post ? T(`publica ${far(l.next_post)}`, `posts ${far(l.next_post)}`) : T('a la venta', 'on sale')) : l.missing.length ? T(`faltan ${l.missing.length}`, `${l.missing.length} missing`) : T('listo', 'ready'));
-export const refresh = (ui, view) => (open?.dirty?.() ? undefined : render(ui, view));
+export const refresh = (ui, view) => (view.args.series || open?.dirty?.() ? undefined : render(ui, view));
 
 // ---- starting one
 async function fromFile(ui, file) {
@@ -72,14 +74,14 @@ function dropZone(node, take) {
 // ---- the bench
 async function bench(ui, view, id) {
   if (open?.id !== id) ui.main.replaceChildren(loading());
-  const { launch } = await api(`/api/launches/${id}`);
+  const [{ launch }, { licences }] = await Promise.all([api(`/api/launches/${id}`), api('/api/launches/licences')]);
   if (!view.live()) return;
-  open = new Bench(ui, view, launch);
+  open = new Bench(ui, view, launch, licences);
 }
 
 class Bench {
-  constructor(ui, view, launch) {
-    Object.assign(this, { ui, view, id: launch.id, launch, at: 0, frame: '', waiting: {} });
+  constructor(ui, view, launch, licences) {
+    Object.assign(this, { ui, view, id: launch.id, launch, licences, at: 0, frame: '', waiting: {}, tongue: '' });
     this.save = later(() => this.flush(), 700);
     ui.title(launch.title);
     this.photos = h('div.m-fotos'); this.sheet = h('div.m-ficha');
@@ -87,7 +89,8 @@ class Bench {
     this.tools = h('div.h-herr');
     ui.main.replaceChildren(this.tools, h('div.m-mesa', { ...thing(launch.ref, 'product', launch.title) }, this.photos, this.sheet));
     dropZone(this.photos.parentElement, (files) => this.put(files));
-    this.draw(); this.drawSheet(); void this.near();
+    this.offered = []; this.peek = '';
+    this.draw(); this.drawSheet(); void this.near(); void this.proposed();
   }
   dirty() { return Object.keys(this.waiting).length > 0; }
   change(fields) { Object.assign(this.waiting, fields); this.save(); }
@@ -101,6 +104,8 @@ class Bench {
   async put(files) {
     for (const file of files) { try { const got = await upload(`/api/launches/${this.id}/upload`, file); this.set(got.launch); } catch (error) { fail(error); } }
   }
+  get mesh() { return this.launch.files.find((f) => f.role === 'file' && f.type.startsWith('mesh/')); }
+  photograph() { return series.prepare(this.ui, { launch_ids: [this.id], names: [this.launch.title] }); }
   get media() { return this.launch.files.filter((f) => f.role !== 'file'); }
 
   draw() {
@@ -108,7 +113,7 @@ class Bench {
     this.name.textContent = l.title;
     const zip = h(`a.h-btn${missing ? '' : '.h-btn-1'}`, { href: `/api/launches/${this.id}/package`, download: '', onclick: () => void this.save.now() }, T('Preparar ZIP', 'Prepare ZIP'));
     const more = iconBtn('more', T('Más', 'More'), () => menu(more, [
-      { label: T('Copiar la ficha', 'Copy the listing'), run: () => copy(listing(this.launch), T('Ficha copiada', 'Listing copied')) }, copyRef(l.ref), '-',
+      { label: T('Copiar la ficha', 'Copy the listing'), run: () => copy(listing(this.launch), T('Ficha copiada', 'Listing copied')) }, copyRef(l.ref), this.mesh && { label: T('Hacer fotos y ficha', 'Make photos and listing'), run: () => void this.photograph() }, '-',
       l.status === 'archived' ? { label: T('Sacar del archivo', 'Take out of the archive'), run: () => void this.call('/api/launches/update', { status: 'preparing' }) }
         : { label: T('Archivar', 'Archive'), run: async () => { await this.call('/api/launches/update', { status: 'archived' }); this.ui.go('lanzamientos'); toast(T('Archivado', 'Archived'), { label: T('Deshacer', 'Undo'), run: async () => { await api('/api/launches/update', { launch_id: this.id, status: l.status }); this.ui.go(`lanzamiento-${this.id}`); } }); } }]));
     this.tools.replaceChildren(...[iconBtn('left', T('Volver a los lanzamientos', 'Back to launches'), () => this.ui.go('lanzamientos')), this.name, l.status === 'out' ? h('span.h-ins.h-ins-ok', T('A la venta', 'On sale')) : null, h('span.h-crece'),
@@ -120,28 +125,32 @@ class Bench {
 
   drawPhotos() {
     const all = this.media; this.at = Math.min(this.at, Math.max(0, all.length - 1));
-    const now = all[this.at], file = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => void this.put([...file.files]) });
+    const peek = this.offered.find((o) => o.id === this.peek) || (all.length ? null : this.offered[0]) || null;
+    const now = peek ? null : all[this.at], file = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => void this.put([...file.files]) });
     const cover = h('div.m-portada');
-    if (now) {
+    if (peek) cover.append(peek.role === 'photo' ? h('img', { src: peek.url, alt: peek.name }) : h('video', { src: peek.url, controls: true, loop: true, muted: true, autoplay: true }));
+    else if (now) {
       const shot = now.role === 'photo' ? h('img', { src: now.url, alt: now.name }) : h('video', { src: now.url, controls: true, preload: 'metadata' });
       cover.append(shot);
       if (this.frame && now.role === 'photo') { const cut = h('div.corte'); cover.append(cut); const place = () => this.cut(shot, cut); if (shot.complete) requestAnimationFrame(place); shot.addEventListener('load', place); }
-    } else cover.append(h('div.h-vacio', h('b', T('Suelta aquí las fotos', 'Drop the photos here')), btn(T('Elegir fotos', 'Choose photos'), () => file.click())));
-    const under = now && h('div.m-bajo', h('span', this.at === 0 && now.role === 'photo' ? T('Portada', 'Cover') : now.name), this.lost = h('span'), now.role === 'photo' ? seg(T('Recorte', 'Crop'), [['', T('Entera', 'Whole')], ['desktop', '16:9'], ['mobile', '4:5']], this.frame, (id) => { this.frame = id; this.drawPhotos(); }) : null,
+    } else cover.append(h('div.h-vacio', h('b', T('Suelta aquí las fotos', 'Drop the photos here')), h('div.m-fila-acc', btn(T('Elegir fotos', 'Choose photos'), () => file.click()), this.mesh ? btn(T('Hacerlas con la pieza', 'Make them from the piece'), () => void this.photograph()) : null)));
+    const under = peek ? h('div.m-bajo', h('span.h-crece', peek.name), btn(T('Descartar', 'Discard'), (event) => void this.decide([peek], 'discard', event.currentTarget), { class: 'h-btn-0' }), btn(T('Conservar', 'Keep'), (event) => void this.decide([peek], 'keep', event.currentTarget))) : now && h('div.m-bajo', h('span', this.at === 0 && now.role === 'photo' ? T('Portada', 'Cover') : now.name), this.lost = h('span'), now.role === 'photo' ? seg(T('Recorte', 'Crop'), [['', T('Entera', 'Whole')], ['desktop', '16:9'], ['mobile', '4:5']], this.frame, (id) => { this.frame = id; this.drawPhotos(); }) : null,
       iconBtn('x', T('Quitar', 'Remove'), () => void this.drop(now), { style: now.role === 'photo' ? '' : 'margin-left:auto' }));
-    const strip = h('div.m-tira', { 'aria-label': T('Fotos en orden', 'Photos in order') }, all.map((f, i) => h('button', { type: 'button', draggable: true, 'aria-pressed': String(i === this.at), title: f.name, 'data-hoard-drag': 'off', onclick: () => { this.at = i; this.drawPhotos(); },
+    const strip = h('div.m-tira', { 'aria-label': T('Fotos en orden', 'Photos in order') }, all.map((f, i) => h('button', { type: 'button', draggable: true, 'aria-pressed': String(f === now), title: f.name, 'data-hoard-drag': 'off', onclick: () => { this.at = i; this.peek = ''; this.drawPhotos(); },
       onkeydown: (event) => { const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]; if (!step) return; event.preventDefault(); if (event.altKey) void this.move(i, i + step); else this.photos.querySelectorAll('.m-tira button')[i + step]?.click(); },
       ondragstart: (event) => { event.dataTransfer.setData('text/x-mercator-photo', String(i)); event.dataTransfer.effectAllowed = 'move'; },
       ondragover: (event) => { if (event.dataTransfer.types.includes('text/x-mercator-photo')) { event.preventDefault(); event.currentTarget.classList.add('llega'); } },
       ondragleave: (event) => event.currentTarget.classList.remove('llega'), ondrop: (event) => { const at = event.dataTransfer.getData('text/x-mercator-photo'); if (at !== '') { event.preventDefault(); event.stopPropagation(); void this.move(Number(at), i); } } },
       f.role === 'photo' ? h('img', { src: f.url, alt: '' }) : h('video', { src: f.url, preload: 'metadata', muted: true }), h('span.num', f.role === 'photo' ? i + 1 : T('vídeo', 'clip')))),
       h('button.pon', { type: 'button', title: T('Añadir fotos o vídeos', 'Add photos or clips'), 'aria-label': T('Añadir fotos o vídeos', 'Add photos or clips'), onclick: () => file.click() }, icon('plus')), file);
+    const offered = this.offered.length ? h('div.m-archivos', h('h3', T('Fotos por decidir', 'Photos to decide'), btn(T('Conservar todas', 'Keep them all'), (event) => void this.decide(this.offered, 'keep', event.currentTarget), { class: 'h-btn-s' })),
+      h('div.m-tira', this.offered.map((o) => h('button', { type: 'button', title: o.name, 'aria-pressed': String(o === peek), 'data-hoard-drag': 'off', onclick: () => { this.peek = o.id; this.drawPhotos(); } }, o.role === 'photo' ? h('img', { src: o.url, alt: o.name }) : h('video', { src: o.url, preload: 'metadata', muted: true }))))) : null;
     const sold = this.launch.files.filter((f) => f.role === 'file');
     const files = h('div.m-archivos', h('h3', T('Lo que se vende', 'What is sold'), btn(T('Añadir archivo', 'Add file'), () => file.click(), { class: 'h-btn-0 h-btn-s' })),
       sold.length ? sold.map((f) => h('div.h-fila', icon('file'), h('span.h-crece', { title: f.name }, f.name), h('small', size(f.bytes)), h('a.h-btn.h-btn-0.h-btn-s', { href: f.url, download: f.name }, T('Guardar', 'Save')), iconBtn('x', T(`Quitar ${f.name}`, `Remove ${f.name}`), () => void this.drop(f)))) : h('div.h-sub', T('Ningún archivo', 'No files')),
       this.launch.source_ref ? h('div.m-bajo', T('Sale de', 'Comes from'), ref(this.launch.source_ref)) : null);
     this.nearby ||= h('div');
-    this.photos.replaceChildren(...[cover, under, strip, files, this.nearby].filter(Boolean));
+    this.photos.replaceChildren(...[cover, under, strip, offered, files, this.nearby].filter(Boolean));
   }
   cut(shot, box) {
     const [w, hh] = this.frame === 'desktop' ? [16, 9] : [4, 5]; const W = shot.clientWidth, H = shot.clientHeight, want = w / hh; if (!W || !H) return;
@@ -159,11 +168,13 @@ class Bench {
   }
 
   drawSheet() {
-    const l = this.launch;
+    const l = this.launch, end = this.tongue, [names, texts, how] = [`title${end}`, `description${end}`, `instructions${end}`];
     const grow = (el) => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; };
-    const title = h('textarea.tit', { rows: 1, maxlength: 300, placeholder: T('Título', 'Title'), 'aria-label': T('Título', 'Title'), 'data-proposal-path': 'title', oninput: () => { grow(title); if (title.value.trim()) this.change({ title: title.value }); }, onkeydown: (event) => { if (event.key === 'Enter') { event.preventDefault(); text.focus(); } } });
-    const text = h('textarea', { rows: 6, placeholder: T('Qué es, qué trae y cómo se imprime o se usa', 'What it is, what is included and how to print or use it'), 'aria-label': T('Descripción', 'Description'), 'data-proposal-path': 'description', oninput: () => { grow(text); count(); this.change({ description: text.value }); } });
-    title.value = l.title === 'Sin título' ? '' : l.title; text.value = l.description;
+    const title = h('textarea.tit', { rows: 1, maxlength: 300, placeholder: T('Título', 'Title'), 'aria-label': T('Título', 'Title'), 'data-proposal-path': names, oninput: () => { grow(title); if (title.value.trim() || end) this.change({ [names]: title.value }); }, onkeydown: (event) => { if (event.key === 'Enter') { event.preventDefault(); text.focus(); } } });
+    const text = h('textarea', { rows: 6, placeholder: T('Qué es, qué trae y cómo se imprime o se usa', 'What it is, what is included and how to print or use it'), 'aria-label': T('Descripción', 'Description'), 'data-proposal-path': texts, oninput: () => { grow(text); count(); this.change({ [texts]: text.value }); } });
+    title.value = l[names] === 'Sin título' ? '' : l[names]; text.value = l[texts];
+    const steps = h('textarea.h-campo.m-pasos-texto', { rows: 4, 'aria-label': T('Instrucciones de impresión', 'Print instructions'), 'data-proposal-path': how, oninput: () => { grow(steps); this.change({ [how]: steps.value }); } }); steps.value = l[how];
+    const tongue = h('div.m-lengua', seg(T('Idioma de la ficha', 'Language of the listing'), [['', 'Español'], ['_en', 'English']], end, async (id) => { await this.save.now(); this.tongue = id; this.drawSheet(); }));
     const counter = h('span'), count = () => { const n = text.value.trim().split(/\s+/).filter(Boolean).length; counter.textContent = plural(n, 'palabra', 'palabras', 'word', 'words'); }; count();
     this.note = h('span', { role: 'status' });
     const tags = [...l.tags], box = h('div.m-etiq', { 'data-proposal-path': 'tags', onclick: () => entry.focus() });
@@ -174,15 +185,16 @@ class Bench {
     const total = h('span.h-sub');
     const drawTags = () => { box.replaceChildren(...tags.map((t, i) => h('span', t, h('button', { type: 'button', 'aria-label': T(`Quitar ${t}`, `Remove ${t}`), onclick: () => { tags.splice(i, 1); store(); } }, icon('x')))), entry); total.textContent = String(tags.length); };
     drawTags();
-    this.sheet.replaceChildren(h('hoard-proposal', { uri: l.ref }), h('article.m-hoja', title, text), h('div.m-cuenta', counter, this.note), h('h3', T('Etiquetas', 'Tags'), total), box);
-    requestAnimationFrame(() => { grow(title); grow(text); });
+    this.sheet.replaceChildren(...[h('hoard-proposal', { uri: l.ref }), tongue, h('article.m-hoja', title, text), h('div.m-cuenta', counter, this.note), h('h3', T('Etiquetas', 'Tags'), total), box, this.mesh || l.instructions || l.instructions_en || l.facts.files ? [h('h3.m-otro', T('Instrucciones de impresión', 'Print instructions')), steps] : null].flat().filter(Boolean));
+    requestAnimationFrame(() => { grow(title); grow(text); if (steps.isConnected) grow(steps); });
     const watch = () => window.hoardProposals?.watch?.(this.sheet, { uri: l.ref }); customElements.whenDefined('hoard-proposal').then(watch);
   }
 
   drawSide() {
     const l = this.launch, p = l.pricing, unit = l.currency;
     const fix = { file: null, photos: null, cover: () => { this.at = 0; this.frame = 'mobile'; this.drawPhotos(); }, description: () => this.sheet.querySelector('textarea:not(.tit)').focus(), tags: () => this.sheet.querySelector('.m-etiq input').focus(), price: () => this.ui.panel.querySelector('[name=price]').focus(), posts: () => void this.plan() };
-    const checks = h('div.m-pasos', l.checks.map((c) => h(`div${c.ok ? '' : '.falta'}`, icon(c.ok ? 'check' : 'dash'), h('span', T(c.text.es, c.text.en)), !c.ok && fix[c.id] ? btn({ posts: T('Planear', 'Plan'), cover: T('Ver', 'See') }[c.id] || T('Escribir', 'Write'), fix[c.id], { class: 'h-btn-0 h-btn-s' }) : null)));
+    Object.assign(fix, { english: () => { this.tongue = '_en'; this.drawSheet(); this.sheet.querySelector('textarea:not(.tit)').focus(); }, licence: () => this.ui.panel.querySelector('[name=licence]').focus(), rights: () => void this.call('/api/launches/update', { rights_ok: true }) });
+    const checks = h('div.m-pasos', l.checks.map((c) => h(`div${c.ok ? '' : '.falta'}`, icon(c.ok ? 'check' : 'dash'), h('span', T(c.text.es, c.text.en)), !c.ok && fix[c.id] ? btn({ posts: T('Planear', 'Plan'), cover: T('Ver', 'See'), licence: T('Elegir', 'Choose'), rights: T('Lo sé, seguir', 'I know, go on') }[c.id] || T('Escribir', 'Write'), fix[c.id], { class: 'h-btn-0 h-btn-s' }) : null)));
     const active = document.activeElement, keep = this.ui.panel.contains(active) && active.name, spot = keep && active.selectionStart;
     const typed = keep ? active.value : null;
     const cost = (name, label, mark) => [h('label', { for: `c-${name}` }, label), input(name, comma(l.costs[name]), { id: `c-${name}`, inputmode: 'decimal', oninput: (event) => this.change({ costs: { ...(this.waiting.costs || {}), [name]: event.target.value } }) }), h('span.uni', mark)];
@@ -194,10 +206,26 @@ class Bench {
     this.ui.inspect(this.ui.head(T('Para salir', 'To go out')), h('div.h-rueda', h('div.m-sec', checks), h('div.m-sec', h('h3', T('Precio', 'Price')), money2, sum),
       h('div.m-sec', h('h3', T('Publicaciones', 'Posts'), btn(l.posts.length ? T('Añadir', 'Add') : T('Planear', 'Plan'), () => void this.plan(), { class: 'h-btn-s' })), posts),
       h('div.m-sec', h('h3', T('Página con encargos', 'Page with orders'), site, h('button.h-btn.h-btn-s', { type: 'button', onclick: (event) => void this.page(event.currentTarget) }, l.website ? T('Poner al día', 'Update') : T('Hacer página', 'Build page')))),
+      h('div.m-sec', h('h3', T('Licencia', 'Licence')), select('licence', [['', T('Sin elegir', 'Not chosen')], ...this.licences.map((x) => [x.id, T(x.es, x.en)])], l.licence, { 'aria-label': T('Licencia', 'Licence'), 'data-proposal-path': 'licence', onchange: (event) => this.change({ licence: event.target.value }) }), l.licence ? h('p.h-sub.m-dice', T(...['es', 'en'].map((k) => this.licences.find((x) => x.id === l.licence)?.says[k]))) : null),
       h('div.m-sec', h('h3', T('En la tienda', 'In the shop')), input('url', l.url, { type: 'url', placeholder: 'https://', 'aria-label': T('Enlace de venta', 'Shop link'), 'data-proposal-path': 'url', oninput: (event) => this.change({ url: event.target.value }) }))));
     if (keep) { const el = this.ui.panel.querySelector(`[name="${keep}"]`); if (el) { el.value = typed; el.focus({ preventScroll: true }); try { el.setSelectionRange(spot, spot); } catch { /* selects have no caret */ } } }
   }
 
+  /** What a proposal would add to the photos: seen here as pictures, and kept or discarded one by one or all together. */
+  async proposed() {
+    const { proposals = [] } = await api(`/api/family/proposals?uri=${encodeURIComponent(this.launch.ref)}`).catch(() => ({})), found = [];
+    for (const { id } of proposals) {
+      const got = await api(`/api/family/proposals/${id}`).catch(() => null);
+      for (const c of (got?.proposal || got)?.changes || []) if (c.status === 'pending' && c.op === 'insert' && ['photo', 'clip'].includes(c.after?.role)) found.push({ id: c.id, proposal: id, role: c.after.role, url: `/api/family/proposals/blob/${c.after.$blob}`, name: c.label || c.after.name || '' });
+    }
+    if (!found.length || !this.view.live()) return;
+    this.offered = found; this.drawPhotos();
+  }
+  async decide(some, how, button) {
+    const by = Map.groupBy ? Map.groupBy(some, (o) => o.proposal) : some.reduce((all, o) => all.set(o.proposal, [...(all.get(o.proposal) || []), o]), new Map());
+    const got = await busy(button, async () => { await this.save.now(); for (const [id, list] of by) await api(`/api/family/proposals/${id}/decide`, { [how]: list.map((o) => o.id) }); return true; });
+    if (got) document.dispatchEvent(new CustomEvent('hoard-proposal-applied'));
+  }
   async near() {
     const { things = [] } = await api(`/api/launches/${this.id}/nearby`).catch(() => ({}));
     if (!things.length || !this.view.live()) return;

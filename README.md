@@ -16,6 +16,9 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 - Shows the cover cropped to 16:9 and 4:5 and how much it loses. Photos are ordered by dragging or with Alt and the arrow keys.
 - Works out what you keep per sale after the fee, material, hours and other costs, and the price that breaks even.
 - **Plan** writes one post per network with its own text, photo and date. **Build page** makes a local page with the photos, the price and an order form. **Prepare ZIP** leaves numbered photos, files and the listing in one package ready to upload.
+- **Prepare a folder** turns each 3D piece into a whole listing, with Vulcan: it checks that it prints, slices it for grams and hours, makes its photos and a turning video with the same set and colour across the series, and writes title, description, instructions and tags in Spanish and English, the licence, and a price with its reason. In a folder each file is a piece and each folder inside is one piece with its parts. It also works for a launch that already has its file and for pieces of Vulcan's library.
+- The series (`/#serie-…`) shows the pieces together with their figures and says what does not fit: two with the same title, a price out of line, one that does not print, somebody else's character or brand. Everything arrives as a proposal: keep it whole, only the photos, texts, prices or files, or piece by piece. At the end, one ZIP with a folder for each piece.
+- The listing is written in Spanish and English and carries a licence and print instructions; all three go in the ZIP.
 - Brings in related photos, renders and texts found in the other apps.
 - A change proposed by another app or by the model is shown on the listing itself and accepted or discarded there.
 
@@ -88,7 +91,7 @@ The manifest's `x-knowledge` block tells the family's central memory what this a
 The stdio bridge `python mcp_server.py` needs `pip install -r requirements.txt`. It forwards Mercator tool calls to the local HTTP server and starts `python -m mercator` if the server is down, unless `MERCATOR_BRIDGE_AUTOSTART=0`. `MERCATOR_URL` overrides the bridge address derived from `MERCATOR_PORT`. The bridge uses `MERCATOR_TOKEN` if supplied, then the file selected by `MERCATOR_TOKEN_FILE` or the token file in `MERCATOR_DATA_DIR`.
 
 Tools by group:
-- Launches: `launch_list`, `launch_get`, `launch_create`, `launch_update`, `launch_add`, `launch_remove_file`, `launch_order_files`, `launch_nearby`, `launch_plan_posts`, `launch_page`, `launch_package`.
+- Launches: `launch_list`, `launch_get`, `launch_create`, `launch_update`, `launch_add`, `launch_remove_file`, `launch_order_files`, `launch_nearby`, `launch_plan_posts`, `launch_page`, `launch_package`, `launch_prepare`, `launch_series_get`, `launch_series_list`, `launch_series_keep`, `launch_series_stop`, `launch_series_resume`, `launch_series_package`.
 - Catalogue and sales: `mercator_catalog`, `mercator_catalog_preview`, `mercator_sales`, `sales_batch_get`, `catalog_from_vulcan`.
 - Publication: `posts_list`, `post_get`, `post_upsert`, `post_schedule`, `post_publish`, `post_draft_from_media`, `post_caption_suggest`, `post_metrics_add`, `post_metrics_compare`, `posts_stats`, `posts_calendar_export`.
 - Websites: `website_publish`, `website_status`, `website_form_check`, `website_form_check_undo`, `website_submissions`, `website_export`, `website_export_undo`, `website_unpublish`, `website_undo`.
@@ -122,6 +125,7 @@ Events include `mercator.post.scheduled`, `mercator.post.published`, `mercator.p
 | `crm.py`, `publishing.py`, `post_csv.py`, `calendar_export.py`, `cults_catalog.py`, `plausible_stats.py` | CRM, publication, CSV import, calendar export, catalogue, Plausible |
 | `website_publishing.py`, `website_forms.py` | local website hosting and form inbox |
 | `launches.py` | launches: listing, price, plan, page and package |
+| `launch_series.py`, `launch_writer.py`, `launch_rights.py` | folders of pieces: following and proposals, listing and price written from the measured figures, characters and brands of others |
 | `mercator_materials.py`, `mercator_proposals.py` | family materials and proposals |
 | `hoard_link/` | vendored shared family library and its [licence](hoard_link/LICENSE) |
 | `static/` | interface: `shell.js` (frame and addresses), `ui.js` (shared pieces) and one module per section |

@@ -31,6 +31,7 @@ import campaign
 import cults_catalog
 import catalog_preview
 import crm
+import launch_series
 import launches
 import mercator_family
 import mercator_links
@@ -120,7 +121,7 @@ def _add_batch_columns(conn: sqlite3.Connection) -> None:
 
 
 MIGRATIONS = [CORE_SCHEMA + publishing.SCHEMA + cults_catalog.SCHEMA, _add_batch_columns, crm.SCHEMA, campaign.SCHEMA,
-              publishing.ORIGIN_SCHEMA, launches.SCHEMA]
+              publishing.ORIGIN_SCHEMA, launches.SCHEMA, launch_series.add_columns]
 
 _databases: dict[str, Database] = {}
 _databases_lock = threading.Lock()
@@ -527,7 +528,7 @@ STATIC_FILES = {
     **{path: ("index.html", "text/html; charset=utf-8") for path in ("/", "/index.html", "/publicacion", "/publicacion.html", "/websites")},
     "/mercator.css": ("mercator.css", "text/css; charset=utf-8"),
     **{f"/{name}.js": (f"{name}.js", "text/javascript; charset=utf-8") for name in (
-        "theme", "ui", "shell", "launches", "posts", "catalog", "sales", "crm", "sites", "visits", "projects")},
+        "theme", "ui", "shell", "launches", "series", "posts", "catalog", "sales", "crm", "sites", "visits", "projects")},
 }
 MAX_BODY = 5_000_000
 
@@ -874,6 +875,24 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(proposed[0], proposed[1])
                 else:
                     self._reply(proposed[0], proposed[1].encode("utf-8"), proposed[2])
+            elif blob := re.fullmatch(re.escape(mercator_proposals.fp.PATH) + r"/blob/([0-9a-f]{64})", path):
+                self._send_file(*mercator_proposals.blob(blob[1]), {"Cache-Control": "private, max-age=86400"})
+            elif series := re.fullmatch(r"/api/launches/series(?:/([a-f0-9]{12})(/package)?)?", path):
+                import agent_tools
+                if series[2]:
+                    made = agent_tools.call_tool("launch_series_package", {"series_id": series[1]}, cap=False)
+                    self._send_file(Path(made["path"]), "application/zip", {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(made["name"])})
+                else:
+                    self._json(200, agent_tools.call_tool("launch_series_get", {"series_id": series[1]}, cap=False) if series[1] else launch_series.listing())
+            elif path == "/api/launches/scan":
+                try:
+                    self._json(200, launch_series.scan(query.get("folder") or "", query.get("group") or "auto"))
+                except ValueError as exc:
+                    self._json(400, {"ok": False, "error": str(exc)})
+            elif path == "/api/launches/licences":
+                self._json(200, {"ok": True, "licences": launch_series.licences()})
+            elif path == "/api/launches/looks":
+                self._json(200, launch_series.looks())
             elif path == "/api/launches":
                 import agent_tools
                 self._json(200, agent_tools.call_tool("launch_list", {k: v for k, v in query.items() if k in ("status", "q")}, cap=False))
@@ -979,7 +998,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         launch_routes = {"/api/launches": "launch_create", "/api/launches/update": "launch_update", "/api/launches/add": "launch_add",
                          "/api/launches/remove-file": "launch_remove_file", "/api/launches/order": "launch_order_files", "/api/launches/posts": "launch_plan_posts",
-                         "/api/launches/page": "launch_page"}
+                         "/api/launches/page": "launch_page", "/api/launches/prepare": "launch_prepare", "/api/launches/series/keep": "launch_series_keep",
+                         "/api/launches/series/stop": "launch_series_stop", "/api/launches/series/resume": "launch_series_resume"}
         if path in launch_routes:
             return self._post_website(launch_routes[path])
         if path == mercator_links.OPEN_PATH:
@@ -1086,6 +1106,7 @@ def main() -> None:
     websites = threading.Thread(target=restore_websites, args=(stop, publisher), daemon=True)
     websites.start()
     threading.Thread(target=background_refresh, args=(stop,), daemon=True).start()
+    launch_series.follow()                                      # the series that were under way when it stopped
     print(f"Mercator's Hoard: http://127.0.0.1:{port}")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))      # a stop request closes the store like Ctrl+C does
     try:
@@ -1097,6 +1118,7 @@ def main() -> None:
         server.server_close()
         websites.join()
         publisher.close()
+        launch_series.close()
         close_databases()
 
 

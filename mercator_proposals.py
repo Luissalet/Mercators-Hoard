@@ -7,6 +7,7 @@ on the standard-library server."""
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -20,7 +21,9 @@ REHEARSE = {"post_upsert", "post_schedule", "post_get", "launch_update", "launch
 POST = {"title": ("Título", "Title"), "caption": ("Texto", "Text"), "hashtags": ("Etiquetas", "Hashtags"), "scheduled_at": ("Fecha", "Date"),
         "status": ("Estado", "Status"), "notes": ("Notas", "Notes"), "url": ("Dirección", "Address"), "platform": ("Plataforma", "Network"), "media_ref": ("Foto o vídeo", "Picture or clip")}
 LAUNCH = {"title": ("Título", "Title"), "description": ("Descripción", "Description"), "tags": ("Etiquetas", "Tags"), "price": ("Precio", "Price"),
-          "currency": ("Moneda", "Currency"), "costs": ("Costes", "Costs"), "notes": ("Notas", "Notes"), "url": ("Enlace de venta", "Shop link"), "status": ("Estado", "Status")}
+          "currency": ("Moneda", "Currency"), "costs": ("Costes", "Costs"), "notes": ("Notas", "Notes"), "url": ("Enlace de venta", "Shop link"), "status": ("Estado", "Status"),
+          "title_en": ("Título en inglés", "English title"), "description_en": ("Descripción en inglés", "English description"), "instructions": ("Instrucciones de impresión", "Print instructions"),
+          "instructions_en": ("Instrucciones en inglés", "Instructions in English"), "licence": ("Licencia", "Licence"), "files": ("Archivos", "Files")}
 CRM = {"name": "Nombre", "segment": "Sector", "title": "Título", "stage": "Etapa", "amount": "Importe", "currency": "Moneda", "probability": "Probabilidad", "next_action": "Próxima acción",
        "due_on": "Fecha", "notes": "Notas", "project": "Proyecto", "owner": "Responsable", "people_ref": "Contacto", "source_ref": "Origen", "company_id": "Empresa", "document_refs": "Documentos"}
 _stores: dict[str, fp.Proposals] = {}
@@ -55,9 +58,33 @@ def _set_post(_ctx: Any, ref: fp.Ref, value: Any) -> None:
         publishing.upsert_post(conn, fields)
 
 
-def _set_launch(_ctx: Any, ref: fp.Ref, value: Any) -> None:
+def _load_launch(_ctx: Any, ident: str) -> Any:
+    try:
+        with _m().reading() as conn:
+            row = launches.get(conn, _m().DATA, ident, deep=False)
+    except ValueError:
+        return None
+    return {**{key: row[key] for key in LAUNCH if key in row}, "files": [{k: f[k] for k in ("id", "role", "name")} for f in row["files"]]}
+
+
+def _set_launch(_ctx: Any, ref: fp.Ref, value: Any) -> str | None:
+    if ref.parts[0] == "files":
+        return _set_file(ref, value)
     with _m().session() as conn:
         launches.touch(conn, launches._id(ref.id), **launches.fields_of({ref.parts[0]: value}))
+    return None
+
+
+def _set_file(ref: fp.Ref, value: Any) -> str | None:
+    """A photo, a clip or a file that is sold: kept, it is copied into the launch; undone, it goes to its removed files."""
+    data = _m().DATA
+    with _m().session() as conn:
+        if value is fp.MISSING:
+            launches.remove_file(conn, data, ref.id, ref.parts[1])
+            return None
+        name = str(value.get("name") or "")
+        file, _ = launches.add_file(conn, data, ref.id, str(store().blob_path(value).resolve()), name=name, role=str(value.get("role") or ""), suffix=Path(name).suffix, file_id=str(value.get("id") or ref.parts[1]))
+        return f"files/{file['id']}"
 
 
 def _set_crm(_ctx: Any, ref: fp.Ref, value: Any) -> None:
@@ -93,13 +120,13 @@ def store() -> fp.Proposals:
     made = fp.Proposals(mercator.DATA, app="mercator", ctx=mercator.database, sandbox=lambda db: db.tx())
     made.kind("post", load=_load("post", POST, lambda conn, i: publishing.get_post(conn, i, metrics=False)), apply=_set_post, needs=_waits_for,
               title=lambda _c, i: _title("post", i), label=lambda _d, path: POST.get(path, (path,))[0], url=lambda i, _p: f"/publicacion#post-{i}")
-    made.kind("launch", load=_load("launch", LAUNCH, lambda conn, i: launches.get(conn, mercator.DATA, i, deep=False)), apply=_set_launch,
+    made.kind("launch", load=_load_launch, apply=_set_launch,
               title=lambda _c, i: _title("launch", i), label=lambda _d, path: LAUNCH.get(path.split("/")[0], (path,))[0], url=lambda i, _p: f"/#lanzamiento-{i}")
     made.kind("crm", load=_load("crm", CRM, lambda conn, i: crm.get(conn, *_crm_target(i))), apply=_set_crm, title=lambda _c, i: _title("crm", i),
               label=lambda _d, path: CRM.get(path, path), url=lambda i, _p: f"/?crm={i.replace('/', '-')}#crm")
     made.tools({t["name"]: SimpleNamespace(name=t["name"], description=t["description"], undo=None) for t in agent_tools.TOOLS},
                call=lambda _ctx, name, args: agent_tools.call_tool(name, args, cap=False), rehearse=REHEARSE,
-               covers=("posts", "launches", "crm_deals", "crm_companies", "crm_activities"), things=_things)
+               covers=("posts", "launches", "launch_files", "crm_deals", "crm_companies", "crm_activities"), things=_things)
     _stores[key] = made
     return made
 
@@ -113,6 +140,15 @@ def _title(kind: str, ident: str) -> str:
             return launches.get(conn, _m().DATA, ident, deep=False)["title"]
         row = crm.get(conn, *_crm_target(ident))
         return row.get("name") or row.get("title") or ""
+
+
+def blob(sha: str) -> tuple[Path, str]:
+    """A proposed photo, clip or file: where it is and its type, read from its first bytes."""
+    path = store().blob_path(sha)
+    with path.open("rb") as stream:
+        head = stream.read(16)
+    kind = "image/jpeg" if head[:3] == b"\xff\xd8\xff" else "image/png" if head[:4] == b"\x89PNG" else "image/webp" if head[8:12] == b"WEBP" else "video/mp4" if head[4:8] == b"ftyp" else "application/octet-stream"
+    return path, kind
 
 
 def close() -> None:

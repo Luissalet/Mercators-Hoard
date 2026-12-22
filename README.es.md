@@ -16,6 +16,9 @@ Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo
 - Enseña cómo queda la portada recortada a 16:9 y 4:5 y cuánto pierde. Las fotos se ordenan arrastrando o con Alt y las flechas.
 - Calcula lo que queda por venta con la comisión, el material, las horas y otros gastos, y desde qué precio se cubren.
 - **Planear** escribe una publicación por red, con su texto, su foto y su fecha. **Hacer página** crea una página local con las fotos, el precio y un formulario de encargo. **Preparar ZIP** deja las fotos numeradas, los archivos y la ficha en un paquete listo para subir.
+- **Preparar una carpeta** hace de cada pieza 3D una ficha entera, con Vulcan: comprueba que se imprime, la lamina para saber gramos y horas, le hace las fotos y un vídeo girando con el mismo fondo y color en toda la serie, y escribe título, descripción, instrucciones y etiquetas en español e inglés, licencia y precio con su motivo. En una carpeta cada archivo es una pieza y cada carpeta de dentro es una pieza con sus partes. Sirve también para un lanzamiento que ya tiene su archivo y para piezas de la biblioteca de Vulcan.
+- La serie (`/#serie-…`) enseña las piezas juntas con sus cifras y dice lo que no cuadra: dos con el mismo título, un precio fuera de lugar, una que no se imprime, un personaje o una marca ajena. Todo llega propuesto: se conserva entero, solo las fotos, los textos, los precios o los archivos, o pieza a pieza. Al final, un ZIP con una carpeta por pieza.
+- La ficha se escribe en español e inglés y lleva licencia e instrucciones de impresión; las tres cosas van en el ZIP.
 - Trae las fotos, renders y textos relacionados que encuentra en las otras apps.
 - Una propuesta de cambio de otra app o del modelo se ve sobre la propia ficha y se acepta o se descarta ahí.
 
@@ -86,7 +89,7 @@ El bloque `x-knowledge` del manifiesto dice a la memoria central de la familia q
 El puente stdio `python mcp_server.py` requiere `pip install -r requirements.txt`. Reenvía las llamadas a las herramientas de Mercator al servidor HTTP local y arranca `python -m mercator` si el servidor está caído, salvo que se configure `MERCATOR_BRIDGE_AUTOSTART=0`. `MERCATOR_URL` sustituye la dirección que el puente obtiene de `MERCATOR_PORT`. El puente usa `MERCATOR_TOKEN` si se indica y, en su defecto, el fichero elegido con `MERCATOR_TOKEN_FILE` o el token de `MERCATOR_DATA_DIR`.
 
 Herramientas por grupos:
-- Lanzamientos: `launch_list`, `launch_get`, `launch_create`, `launch_update`, `launch_add`, `launch_remove_file`, `launch_order_files`, `launch_nearby`, `launch_plan_posts`, `launch_page`, `launch_package`.
+- Lanzamientos: `launch_list`, `launch_get`, `launch_create`, `launch_update`, `launch_add`, `launch_remove_file`, `launch_order_files`, `launch_nearby`, `launch_plan_posts`, `launch_page`, `launch_package`, `launch_prepare`, `launch_series_get`, `launch_series_list`, `launch_series_keep`, `launch_series_stop`, `launch_series_resume`, `launch_series_package`.
 - Catálogo y ventas: `mercator_catalog`, `mercator_catalog_preview`, `mercator_sales`, `sales_batch_get`, `catalog_from_vulcan`.
 - Publicación: `posts_list`, `post_get`, `post_upsert`, `post_schedule`, `post_publish`, `post_draft_from_media`, `post_caption_suggest`, `post_metrics_add`, `post_metrics_compare`, `posts_stats`, `posts_calendar_export`.
 - Webs: `website_publish`, `website_status`, `website_form_check`, `website_form_check_undo`, `website_submissions`, `website_export`, `website_export_undo`, `website_unpublish`, `website_undo`.
@@ -120,6 +123,7 @@ Los eventos incluyen `mercator.post.scheduled`, `mercator.post.published`, `merc
 | `crm.py`, `publishing.py`, `post_csv.py`, `calendar_export.py`, `cults_catalog.py`, `plausible_stats.py` | CRM, publicación, importación CSV, exportación de calendario, catálogo, Plausible |
 | `website_publishing.py`, `website_forms.py` | alojamiento local y buzón de formularios |
 | `launches.py` | lanzamientos: ficha, precio, plan, página y paquete |
+| `launch_series.py`, `launch_writer.py`, `launch_rights.py` | carpetas de piezas: seguimiento y propuestas, ficha y precio escritos con las cifras medidas, personajes y marcas ajenas |
 | `mercator_materials.py`, `mercator_proposals.py` | materiales y propuestas de la familia |
 | `hoard_link/` | biblioteca compartida de la familia y su [licencia](hoard_link/LICENSE) |
 | `static/` | interfaz: `shell.js` (marco y direcciones), `ui.js` (piezas comunes) y un módulo por sección |

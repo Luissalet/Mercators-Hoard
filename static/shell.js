@@ -2,6 +2,7 @@
 // pages (/publicacion, /websites, ?crm=, ?batch=, ?catalog_preview=) land in the same places.
 import { T, api, btn, h, icon, iconBtn, lang, menu, num, plural, toast, when } from './ui.js';
 import * as launches from './launches.js';
+import * as series from './series.js';
 import * as posts from './posts.js';
 import * as catalog from './catalog.js';
 import * as sales from './sales.js';
@@ -78,7 +79,8 @@ function header() {
 // ---- addresses
 function where() {
   const query = new URLSearchParams(location.search), hash = decodeURIComponent(location.hash.slice(1));
-  const post = hash.match(/^post-(\d+)$/), launch = hash.match(/^lanzamiento-(\d+)$/);
+  const post = hash.match(/^post-(\d+)$/), launch = hash.match(/^lanzamiento-(\d+)$/), several = hash.match(/^serie-([a-f0-9]{12})$/);
+  if (several) return ['lanzamientos', { series: several[1] }];
   if (launch) return ['lanzamientos', { id: Number(launch[1]) }];
   if (post) return ['publicaciones', { id: Number(post[1]), metrics: query.get('view') === 'metrics', from: query.get('compare_from'), to: query.get('compare_to'), finding: query.get('finding') }];
   if (query.get('batch')) return ['ventas', { batch: query.get('batch') }];
@@ -110,7 +112,7 @@ addEventListener('popstate', () => void route());
 window.hoardGestures = Object.assign(window.hoardGestures || {}, {
   ctrlK: true,
   open(target) {
-    const go = { launch: `lanzamiento-${target.id}`, post: `post-${target.id}`, product: `catalogo/${encodeURIComponent(target.id)}`, website: `webs/${target.id}`, 'sale-batch': `ventas/${target.id}` }[target.kind];
+    const go = { launch: `lanzamiento-${target.id}`, series: `serie-${target.id}`, post: `post-${target.id}`, product: `catalogo/${encodeURIComponent(target.id)}`, website: `webs/${target.id}`, 'sale-batch': `ventas/${target.id}` }[target.kind];
     if (target.app !== 'mercator') return false;
     if (go) { ui.go(go); return true; }
     if (target.kind === 'crm') { const [kind, id] = decodeURIComponent(target.id).split('/'); ui.go(`${kind === 'deal' ? 'crm' : 'empresas'}/${id}`); return true; }
@@ -119,12 +121,14 @@ window.hoardGestures = Object.assign(window.hoardGestures || {}, {
   actions: (things) => [
     ...(things.length ? [] : [
       { id: 'launch', title: { es: 'Preparar un lanzamiento', en: 'Prepare a launch' }, icon: 'plus', keywords: 'vender publicar nuevo sell new', run: () => void launches.create(ui) },
+      { id: 'folder', title: { es: 'Preparar una carpeta de piezas', en: 'Prepare a folder of pieces' }, icon: 'plus', keywords: 'vender fotos ficha serie stl 3mf sell photos', run: () => void series.prepare(ui) },
       { id: 'post', title: { es: 'Nueva publicación', en: 'New post' }, icon: 'plus', keywords: 'escribir reel', run: () => ui.go('publicaciones/nueva') },
       { id: 'deal', title: { es: 'Nueva oportunidad', en: 'New deal' }, icon: 'plus', keywords: 'cliente venta client', run: () => ui.go('crm/nueva') },
       ...[...VIEWS.values()].map((v) => ({ id: `go-${v.id}`, title: v.title, group: { es: 'Ir a', en: 'Go to' }, icon: 'go', run: () => ui.go(v.id) })),
     ]),
     ...(things.length === 1 && things[0].app === 'mercator' ? { launch: launches, post: posts, product: catalog }[things[0].kind]?.actions?.(ui, things[0]) ?? [] : []),
     ...(things.length && things.every((x) => x.app !== 'mercator') ? [{ id: 'sell', title: { es: 'Preparar su venta', en: 'Prepare it for sale' }, icon: 'plus', run: () => void launches.from(ui, things) }] : []),
+    ...(things.length && things.every((x) => /^hoard:\/\/vulcan\/model\/\d+$/.test(x.uri)) ? [{ id: 'sell-photos', title: { es: 'Hacer sus fotos y su ficha de venta', en: 'Make its photos and its listing' }, icon: 'plus', run: () => void series.prepare(ui, { ids: things.map((x) => Number(x.uri.split('/').at(-1))), names: things.map((x) => x.title) }) }] : []),
   ],
 });
 window.hoardCopilot = {
