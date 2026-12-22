@@ -82,6 +82,8 @@ def _set_file(ref: fp.Ref, value: Any) -> str | None:
         if value is fp.MISSING:
             launches.remove_file(conn, data, ref.id, ref.parts[1])
             return None
+        if back := launches.put_back(conn, data, ref.id, ref.parts[1]):     # taking it out is undone
+            return f"files/{back['id']}"
         name = str(value.get("name") or "")
         file, _ = launches.add_file(conn, data, ref.id, str(store().blob_path(value).resolve()), name=name, role=str(value.get("role") or ""), suffix=Path(name).suffix, file_id=str(value.get("id") or ref.parts[1]))
         return f"files/{file['id']}"

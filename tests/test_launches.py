@@ -115,7 +115,17 @@ class LaunchTests(LaunchCase):
         gone = self.call("launch_remove_file", launch_id=launch["id"], file_id=launch["files"][0]["id"])
         self.assertEqual(sum(f["role"] == "photo" for f in gone["launch"]["files"]), 2)
         back = agent_tools.call_tool(gone["undo"]["tool"], gone["undo"]["arguments"], cap=False)
-        self.assertEqual(sum(f["role"] == "photo" for f in back["launch"]["files"]), 3)
+        self.assertEqual(back["launch"]["files"], launch["files"])     # the cover is the cover again, with its name
+        import mercator_proposals
+        store, last = mercator_proposals.store(), launch["files"][-1]
+        for ident in (launch["files"][0]["id"], last["id"]):
+            made = store.open(launch["ref"], "Quitar", changes=[{"path": f"files/{ident}", "op": "delete"}])
+            store.ready(made["id"], "uno")
+            got = store.decide(made["id"], keep=[made["changes"][0]["id"]])
+            self.assertEqual(len(got["kept"]), 1)
+            self.assertEqual(len(self.call("launch_get", launch_id=launch["id"])["launch"]["files"]), len(launch["files"]) - 1)
+            store.undo(made["id"])
+            self.assertEqual(self.call("launch_get", launch_id=launch["id"])["launch"]["files"], launch["files"])
 
     def test_a_thing_of_another_app_brings_its_pictures_text_and_model(self):
         photo = png(shade=77)

@@ -96,6 +96,9 @@ def pricing(price: str, costs: dict[str, str]) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- rows
 
+REMOVED = "retirados"
+
+
 def folder(data: Path, launch_id: int) -> Path:
     return Path(data) / "launches" / str(launch_id)
 
@@ -318,6 +321,8 @@ def add_file(conn: Any, data: Path, launch_id: Any, raw: Any, *, name: str = "",
     """Copy a file into the launch; the same content is kept once. ``(file, added)``. ``suffix`` for one kept without it."""
     launch = get(conn, data, launch_id, deep=False)
     source_path = Path(str(raw or ""))
+    if source_path.parent == folder(data, launch["id"]) / REMOVED and not (name or role) and (back := put_back(conn, data, launch["id"], source_path.stem)):
+        return back, True
     if not source_path.is_absolute() or not source_path.is_file():
         raise ValueError("No se encuentra el archivo: " + str(raw)[:200])
     if source_path.stat().st_size > MAX_FILE:
@@ -349,14 +354,37 @@ def add_file(conn: Any, data: Path, launch_id: Any, raw: Any, *, name: str = "",
 def remove_file(conn: Any, data: Path, launch_id: Any, file_id: str) -> dict[str, Any]:
     launch = get(conn, data, launch_id, deep=False)
     found = path_of(data, conn, launch["id"], file_id)
+    row = conn.execute("SELECT * FROM launch_files WHERE launch_id=? AND id=?", (launch["id"], str(file_id))).fetchone()
     conn.execute("DELETE FROM launch_files WHERE launch_id=? AND id=?", (launch["id"], str(file_id)))
     touch(conn, launch["id"])
     if found:       # kept apart, not deleted: putting it back is adding this path again
-        trash = folder(data, launch["id"]) / "retirados"
+        trash = folder(data, launch["id"]) / REMOVED
         trash.mkdir(exist_ok=True)
+        (trash / f"{row['id']}.row").write_text(json.dumps(dict(row), ensure_ascii=False), encoding="utf-8")
         found[0].replace(trash / found[0].name)
         return {"path": str(trash / found[0].name)}
     return {"path": None}
+
+
+def put_back(conn: Any, data: Path, launch_id: Any, file_id: str) -> dict[str, Any] | None:
+    """A removed file again as it was: its name, its role and its place among the others."""
+    launch = get(conn, data, launch_id, deep=False)
+    trash = folder(data, launch["id"]) / REMOVED
+    if not re.fullmatch(r"[a-f0-9]{16}", str(file_id)):
+        return None
+    try:
+        row = json.loads((trash / f"{file_id}.row").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if known := conn.execute("SELECT * FROM launch_files WHERE launch_id=? AND ((sha256=? AND role=?) OR id=?)", (launch["id"], row["sha256"], row["role"], row["id"])).fetchone():
+        return _file(known)
+    kept = trash / (row["id"] + Path(row["name"]).suffix.lower())
+    if not kept.is_file():
+        return None
+    shutil.copyfile(kept, folder(data, launch["id"]) / kept.name)
+    conn.execute(f"INSERT INTO launch_files({', '.join(row)}) VALUES ({', '.join('?' for _ in row)})", tuple(row.values()))
+    touch(conn, launch["id"])
+    return _file(conn.execute("SELECT * FROM launch_files WHERE id=?", (row["id"],)).fetchone())
 
 
 def order_files(conn: Any, data: Path, launch_id: Any, ids: list[str]) -> dict[str, Any]:
