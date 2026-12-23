@@ -10,22 +10,22 @@ Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo
 
 ## Qué hace
 
-**Lanzamientos** (`/#lanzamientos`)
+**Lanzamientos** (`/lanzamientos`, también `/#lanzamientos`)
 - Reúne en una mesa todo lo que hace falta para sacar algo a la venta: fotos y vídeos en orden, archivos que se venden, título, descripción, etiquetas, precio y publicaciones. Se empieza desde un producto del catálogo, una cosa de otra app, un archivo o un título.
 - Dice qué falta (archivo, fotos, portada, descripción, etiquetas, precio, publicaciones con fecha) y lleva al sitio donde se arregla.
-- Enseña cómo queda la portada recortada a 16:9 y 4:5 y cuánto pierde. Las fotos se ordenan arrastrando o con Alt y las flechas.
+- Enseña cómo queda la portada recortada a 16:9 y 4:5 y cuánto pierde. Las fotos se ordenan con las flechas, y lo que se quita se puede deshacer.
 - Calcula lo que queda por venta con la comisión, el material, las horas y otros gastos, y desde qué precio se cubren.
 - **Planear** escribe una publicación por red, con su texto, su foto y su fecha. **Hacer página** crea una página local con las fotos, el precio y un formulario de encargo. **Preparar ZIP** deja las fotos numeradas, los archivos y la ficha en un paquete listo para subir.
 - **Preparar una carpeta** hace de cada pieza 3D una ficha entera, con Vulcan: comprueba que se imprime, la lamina para saber gramos y horas, le hace las fotos y un vídeo girando con el mismo fondo y color en toda la serie, y escribe título, descripción, instrucciones y etiquetas en español e inglés, licencia y precio con su motivo. En una carpeta cada archivo es una pieza y cada carpeta de dentro es una pieza con sus partes. Sirve también para un lanzamiento que ya tiene su archivo y para piezas de la biblioteca de Vulcan.
 - La serie (`/#serie-…`) enseña las piezas juntas con sus cifras y dice lo que no cuadra: dos con el mismo título, un precio fuera de lugar, una que no se imprime, un personaje o una marca ajena. Todo llega propuesto: se conserva entero, solo las fotos, los textos, los precios o los archivos, o pieza a pieza. Al final, un ZIP con una carpeta por pieza.
 - La ficha se escribe en español e inglés y lleva licencia e instrucciones de impresión; las tres cosas van en el ZIP.
 - Trae las fotos, renders y textos relacionados que encuentra en las otras apps.
-- Una propuesta de cambio de otra app o del modelo se ve sobre la propia ficha y se acepta o se descarta ahí.
+- Una propuesta de cambio de otra app o del modelo se ve en **Por decidir**, dentro del lanzamiento, y se conserva o se descarta ahí.
 
 **Publicaciones** (`/#publicaciones`, también `/publicacion`)
 - Mes, semana, tablero, lista y resultados. Arrastrar una publicación a otro día la cambia de fecha; arrastrarla a otra columna, de estado; las dos cosas se deshacen. Una cosa de otra app soltada en un día se convierte en su borrador.
 - La lista agrupa las atrasadas, las de los próximos siete días, las que no tienen fecha y las publicadas.
-- Cada publicación guarda red (Instagram Reel o post, TikTok, YouTube Short o vídeo, X, Cults3D, otra), estado, fecha, título, texto, etiquetas, archivo, enlace y notas, con el límite de caracteres de su red. **Ya está publicada** apunta el enlace y la hora: el contenido se sube aparte.
+- Cada publicación guarda red (Instagram Reel o post, TikTok, YouTube Short o vídeo, X, Cults3D, otra), estado, fecha, título, texto, etiquetas, archivo, enlace y notas, con el límite de caracteres de su red. **Ya está publicada** apunta el enlace y la hora: el contenido se sube aparte. **Subir foto o vídeo** adjunta el archivo desde el editor.
 - **Proponer textos** pide hasta tres al modelo local. **Escribir otra a partir de esta** copia el contenido sin fechas, enlace ni resultados. **Guardar en la memoria** comparte su ficha con la memoria central.
 - **Resultados**: lecturas a mano o por CSV (formatos de YouTube Studio, Instagram y TikTok reconocidos, columnas editables), evolución, comparación de dos momentos con la versión de la pieza que estaba en vigor, totales por red y mejores días y horas. Un dato ausente queda vacío y las monedas no se mezclan.
 - **Origen**: de qué pieza sale, sus versiones, los hallazgos que llegan de otras apps y las lecturas mandadas a analizar, con su comprobación de entrega.

@@ -10,22 +10,22 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 
 ## What it does
 
-**Launches** (`/#lanzamientos`)
+**Launches** (`/lanzamientos`, also `/#lanzamientos`)
 - Gathers on one bench everything needed to put something on sale: photos and clips in order, the files being sold, title, description, tags, price and posts. Start from a catalogue product, a thing from another app, a file or a title.
 - Says what is missing (file, photos, cover, description, tags, price, dated posts) and takes you to where it is fixed.
-- Shows the cover cropped to 16:9 and 4:5 and how much it loses. Photos are ordered by dragging or with Alt and the arrow keys.
+- Shows the cover cropped to 16:9 and 4:5 and how much it loses. Photos are ordered with the arrow buttons, and a removal can be undone.
 - Works out what you keep per sale after the fee, material, hours and other costs, and the price that breaks even.
 - **Plan** writes one post per network with its own text, photo and date. **Build page** makes a local page with the photos, the price and an order form. **Prepare ZIP** leaves numbered photos, files and the listing in one package ready to upload.
 - **Prepare a folder** turns each 3D piece into a whole listing, with Vulcan: it checks that it prints, slices it for grams and hours, makes its photos and a turning video with the same set and colour across the series, and writes title, description, instructions and tags in Spanish and English, the licence, and a price with its reason. In a folder each file is a piece and each folder inside is one piece with its parts. It also works for a launch that already has its file and for pieces of Vulcan's library.
 - The series (`/#serie-…`) shows the pieces together with their figures and says what does not fit: two with the same title, a price out of line, one that does not print, somebody else's character or brand. Everything arrives as a proposal: keep it whole, only the photos, texts, prices or files, or piece by piece. At the end, one ZIP with a folder for each piece.
 - The listing is written in Spanish and English and carries a licence and print instructions; all three go in the ZIP.
 - Brings in related photos, renders and texts found in the other apps.
-- A change proposed by another app or by the model is shown on the listing itself and accepted or discarded there.
+- A change proposed by another app or by the model waits under **To decide** inside the launch, where it is kept or discarded.
 
 **Posts** (`/#publicaciones`, also `/publicacion`)
 - Month, week, board, list and results. Drag a post to another day to move its date, or to another column to change its status; both can be undone. A thing from another app dropped on a day becomes its draft.
 - The list groups overdue posts, the next seven days, those without a date and those published.
-- Each post keeps its network (Instagram Reel or post, TikTok, YouTube Short or video, X, Cults3D, other), status, date, title, text, hashtags, file, link and notes, with the character limit of its network. **Mark as published** records the link and time: the content is uploaded separately.
+- Each post keeps its network (Instagram Reel or post, TikTok, YouTube Short or video, X, Cults3D, other), status, date, title, text, hashtags, file, link and notes, with the character limit of its network. **Mark as published** records the link and time: the content is uploaded separately. **Upload a photo or video** attaches the file from the editor.
 - **Suggest texts** asks the local model for up to three. **Write another from this one** copies the content without dates, link or results. **Save to the memory** shares its card with the central memory.
 - **Results**: readings by hand or from CSV (YouTube Studio, Instagram and TikTok formats recognised, editable columns), trend, comparison of two moments with the version of the piece in force, totals per network and best days and hours. Missing data stays empty and currencies are not mixed.
 - **Source**: the piece it comes from, its versions, findings that arrive from other apps and the readings sent for analysis, with a delivery check.

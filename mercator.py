@@ -539,6 +539,8 @@ STATIC_FILES = {
     "/websites": ("websites.html", "text/html; charset=utf-8"),
     "/websites.js": ("websites.js", "text/javascript; charset=utf-8"),
     "/websites.css": ("websites.css", "text/css; charset=utf-8"),
+    "/lanzamientos": ("lanzamientos.html", "text/html; charset=utf-8"), "/lanzamientos.html": ("lanzamientos.html", "text/html; charset=utf-8"),
+    "/lanzamientos.js": ("lanzamientos.js", "text/javascript; charset=utf-8"), "/lanzamientos.css": ("lanzamientos.css", "text/css; charset=utf-8"),
     "/publication-draft.js": ("publication-draft.js", "text/javascript; charset=utf-8"),
 }
 MAX_BODY = 5_000_000

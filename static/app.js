@@ -8,6 +8,12 @@ const CATALOG_PAGE_SIZE = 50;
 let catalogRequest = 0, catalogResult = null, catalogApplied = null, catalogAttempt = null;
 let catalogDirty = false, catalogBusy = false;
 
+// Launches and series have their own page; the addresses that name them keep working from here.
+function toLaunches() {
+  if (/^#(lanzamientos|lanzamiento-\d{1,12}|serie-[a-f0-9]{12})$/.test(location.hash)) location.replace("/lanzamientos" + location.search + location.hash);
+}
+addEventListener("hashchange", toLaunches);
+toLaunches();
 function el(tag, className, value) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -156,6 +162,7 @@ async function openSalesBatch(id, arrived = false) {
   if (batchId !== id) { batchResult = null; batchPage = 0; $("#sales-batch-result").replaceChildren(); }
   batchId = id;
   $("#sales-batch-panel").hidden = false;
+  $("#sales-batch-undo").hidden = true;
   $("#sales-batch-id").textContent = `Lote ${id}`;
   $("#sales-batch-status").textContent = "Leyendo el lote guardado…";
   $("#sales-batch-error").hidden = true; $("#sales-batch-retry").hidden = true; $("#sales-batch-pager").hidden = true;
@@ -166,6 +173,7 @@ async function openSalesBatch(id, arrived = false) {
     if (!response.ok || data.ok === false) throw new Error(data.error || "No se pudo leer el lote.");
     if (version !== batchRequest) return;
     batchResult = data; batchPage = 0; renderSalesBatch();
+    $("#sales-batch-undo").hidden = !data.count;
     const family = window.mercatorFamilyView;
     if (arrived && family) family.arrive($("#sales-batch-title"), family.words("batch"));
     $("#sales-batch-status").textContent = "Lote guardado consultado.";
@@ -181,6 +189,24 @@ async function openSalesBatch(id, arrived = false) {
     if (missing && arrived) $("#sales-batch-close").focus();
   }
 }
+$("#sales-batch-undo").onclick = async event => {
+  const id = batchId, data = batchResult, button = event.currentTarget;
+  if (!id || !data || !confirm(`¿Quitar esta importación? Se borran sus ${number(data.count)} ventas. El CSV original se puede volver a importar.`)) return;
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/sales/undo", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({batch:id})});
+    const result = await response.json();
+    if (!response.ok || result.ok === false) throw new Error(result.error || "No se pudo quitar la importación.");
+    closeSalesBatch();
+    latestBatch = ""; setLatestBatch("");
+    $("#sales-batch-imported").hidden = true;
+    $("#import-message").textContent = `${number(result.removed)} ${result.removed === 1 ? "venta quitada" : "ventas quitadas"}.`;
+    if (new URLSearchParams(location.search).has("batch")) history.replaceState(null, "", location.pathname + "#ventas");
+    await load();
+  } catch (error) {
+    $("#sales-batch-error").textContent = error.message; $("#sales-batch-error").hidden = false;
+  } finally { button.disabled = false; }
+};
 $("#sales-batch-last").onclick = () => { void openSalesBatch(latestBatch); };
 $("#sales-batch-imported").onclick = () => { void openSalesBatch(importedBatch); };
 $("#sales-batch-close").onclick = () => {
@@ -231,7 +257,18 @@ function showCatalog(data) {
     const preview = el("a", "catalog-card-link", "Comparar portada");
     preview.href = "/?" + new URLSearchParams({catalog_preview: item.id}) + "#catalogo";
     preview.setAttribute("data-product", item.id);
-    product.append(preview);
+    const sell = el("button", "catalog-sell batch-button", "Preparar su venta");
+    sell.type = "button";
+    sell.onclick = async () => {
+      sell.disabled = true;
+      try {
+        const response = await fetch("/api/launches", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({product_id:item.id})});
+        const result = await response.json();
+        if (!response.ok || result.ok === false) throw new Error(result.error || "No se pudo preparar el lanzamiento.");
+        location.href = "/lanzamientos#lanzamiento-" + result.launch.id;
+      } catch (error) { $("#catalog-status").textContent = error.message; sell.disabled = false; }
+    };
+    product.append(preview, sell);
     const label = item.invalid_listing ? "Formato dañado" : item.has_listing ? "Ficha local" : "Sin ficha";
     const changed = el("td", "", item.updated_at ? dateLabel(item.updated_at) : "—");
     if (item.updated_at) changed.title = item.updated_at;
@@ -325,6 +362,19 @@ $("#sales-import").addEventListener("submit", async event => {
   } catch (error) { message.textContent = error.message; }
   finally { button.disabled = false; }
 });
+$("#catalog-vulcan").onclick = async event => {
+  const button = event.currentTarget; button.disabled = true;
+  $("#catalog-status").textContent = "Pidiendo las fichas a Vulcan…";
+  try {
+    const response = await fetch("/api/catalog/from-vulcan", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    const result = await response.json();
+    if (!response.ok || result.ok === false) throw new Error(result.error || "No se pudieron traer las fichas de Vulcan.");
+    await readCatalog();
+    await load();
+    $("#catalog-status").textContent = `${number(result.added)} fichas nuevas, ${number(result.updated)} al día.`;
+  } catch (error) { $("#catalog-status").textContent = error.message; }
+  finally { button.disabled = false; }
+};
 $("#catalog-filters").addEventListener("submit", event => { event.preventDefault(); void readCatalog(); });
 $("#catalog-search").addEventListener("input", changeCatalog);
 $("#catalog-mode").addEventListener("change", changeCatalog);

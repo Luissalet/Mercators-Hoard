@@ -2,7 +2,7 @@
 
 const dictionary = {
   es: {
-    nav: "Secciones", dashboard: "Panel", posts: "Publicación", websites: "Webs", language: "Idioma",
+    nav: "Secciones", dashboard: "Panel", launches: "Lanzamientos", posts: "Publicación", websites: "Webs", language: "Idioma",
     intro: "Publica una carpeta o un ZIP en este PC y consulta los envíos de su formulario.",
     published: "Publicaciones", refresh: "Actualizar", loading: "Cargando webs…",
     destinations: "Destinos públicos", https: "Dominio con proxy HTTPS. Aloja la web y el formulario desde un origen público de tu elección.",
@@ -40,7 +40,7 @@ const dictionary = {
     name: "Nombre", email: "Correo", category: "Categoría", details: "Detalles",
   },
   en: {
-    nav: "Sections", dashboard: "Dashboard", posts: "Publishing", websites: "Websites", language: "Language",
+    nav: "Sections", dashboard: "Dashboard", launches: "Launches", posts: "Publishing", websites: "Websites", language: "Language",
     intro: "Publish a folder or ZIP on this PC and read its form submissions.",
     published: "Publications", refresh: "Refresh", loading: "Loading websites…",
     destinations: "Public destinations", https: "Domain with HTTPS reverse proxy. Serve the website and form at a public origin you choose.",

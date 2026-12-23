@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es" data-hoard-app="mercator">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#141b1d">
+  <title>Mercator's Hoard — lanzamientos</title>
+  <link rel="icon" type="image/png" href="/app-icon.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/family-view.js" defer></script>
+  <link rel="stylesheet" href="/publicacion.css">
+  <link rel="stylesheet" href="/lanzamientos.css">
+  <script src="/copilot-context.js" defer></script>
+  <script src="/lanzamientos.js" defer></script>
+  <script type="module" src="/api/family/uri-links.js"></script>
+</head>
+<body>
+  <p id="family-arrival" class="family-sr-only" role="status" aria-atomic="true"></p>
+  <div class="shell">
+    <header class="masthead">
+      <a class="wordmark" href="/" aria-label="Mercator's Hoard, inicio"><span class="mark" aria-hidden="true">M</span><span>Mercator<span class="apostrophe">’s</span> Hoard</span></a>
+      <nav aria-label="Secciones"><a href="/#proyectos" data-en="Projects">Proyectos</a><a href="/lanzamientos" aria-current="page" data-en="Launches">Lanzamientos</a><a href="/publicacion" data-en="Publishing">Publicación</a><a href="/websites" data-en="Websites">Webs</a><a href="/#ventas" data-en="Sales">Ventas</a><a href="/#catalogo" data-en="Catalogue">Catálogo</a></nav>
+      <button id="new-launch" class="refresh" type="button"><span class="refresh-symbol" aria-hidden="true">+</span> <span data-en="Prepare a launch">Preparar lanzamiento</span></button>
+    </header>
+
+    <main>
+      <div class="pub-head">
+        <div><h1 data-en="Launches">Lanzamientos</h1><p data-en="What you are putting on sale, with its photos, listing and price.">Lo que estás poniendo a la venta, con sus fotos, su ficha y su precio.</p></div>
+        <p id="launch-status" class="live-key" role="status"></p>
+      </div>
+      <div id="launch-view"></div>
+    </main>
+    <footer><span>Mercator’s Hoard</span><span data-en="Local data">Datos locales</span></footer>
+  </div>
+  <dialog id="launch-dialog" aria-labelledby="launch-dialog-title">
+    <div class="dlg-head"><h2 id="launch-dialog-title"></h2><button type="button" id="launch-dialog-close" class="ghost" aria-label="Cerrar">×</button></div>
+    <div id="launch-dialog-body" class="dlg-body"></div>
+  </dialog>
+</body>
+</html>

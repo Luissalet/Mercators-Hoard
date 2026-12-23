@@ -751,3 +751,4 @@ nav{flex-wrap:wrap;min-width:0}
   .cover-tools a { margin:0 auto 0 0 }
   .cover-view:last-child { width:min(100%,276px); justify-self:center }
 }
+.catalog-buttons{display:flex;flex-wrap:wrap;gap:.6rem}.catalog-buttons .primary{grid-column:auto}.catalog-sell{display:flex;margin-top:.5rem;font-size:.82rem}

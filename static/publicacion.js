@@ -961,6 +961,30 @@ function wire() {
     if (!field("url").value.trim() && !confirm("No has puesto la URL de la publicación. ¿Marcarla como publicada igualmente?")) return;
     savePost({status: "published", published_at: field("published_at").value || dayKey(new Date()) + "T" + pad(new Date().getHours()) + ":" + pad(new Date().getMinutes())});
   });
+  $("#upload-post").addEventListener("click", () => $("#upload-post-file").click());
+  $("#upload-post-file").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!state.editing) await savePost();
+    const post = state.editing, version = editorVersion;
+    if (!post) return;
+    const message = $("#editor-message");
+    message.textContent = `Subiendo ${file.name}…`;
+    try {
+      const response = await fetch(`/api/posts/${post.id}/upload?` + new URLSearchParams({name: file.name}), {method: "POST", body: file});
+      const result = await response.json();
+      if (!response.ok || result.ok === false) throw new Error(result.error || "No se ha podido subir el archivo.");
+      await load();
+      if (version !== editorVersion || !$("#editor").open) return;
+      state.editing = result.post;
+      field("media_ref").value = result.post.media_ref;
+      formBaseline = {...formBaseline, media_ref: result.post.media_ref};
+      showMedia(result.post);
+      if (selectedDetail?.id === result.post.id) showPostDetail(result.post, false, false);
+      message.textContent = "Archivo añadido.";
+    } catch (error) { message.textContent = error.message; }
+  });
   $("#delete-post").addEventListener("click", async () => {
     if (!state.editing || !confirm("¿Borrar esta publicación y sus métricas? No se puede deshacer (puedes archivarla en su lugar).")) return;
     try {
