@@ -21,6 +21,7 @@ Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo
 - La ficha se escribe en español e inglés y lleva licencia e instrucciones de impresión; las tres cosas van en el ZIP.
 - Trae las fotos, renders y textos relacionados que encuentra en las otras apps.
 - Una propuesta de cambio de otra app o del modelo se ve en **Por decidir**, dentro del lanzamiento, y se conserva o se descarta ahí.
+- Los archivos soltados sobre un lanzamiento abierto se añaden; una foto se recoloca arrastrándola (o con Alt y las flechas) y Ctrl+S guarda la ficha. En los editores de publicaciones y de clientes Ctrl+S también guarda, y sobre una publicación se puede soltar una foto o un vídeo.
 
 **Publicaciones** (`/publicacion`)
 - Calendario (mes o semana), tablero y métricas, filtrados por red y texto.

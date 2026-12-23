@@ -21,6 +21,7 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 - The listing is written in Spanish and English and carries a licence and print instructions; all three go in the ZIP.
 - Brings in related photos, renders and texts found in the other apps.
 - A change proposed by another app or by the model waits under **To decide** inside the launch, where it is kept or discarded.
+- Files dropped on an open launch are added to it; a photo is moved by dragging it (or with Alt and the arrows) and Ctrl+S saves the listing. In the post and client editors Ctrl+S saves too, and a photo or clip can be dropped on a post.
 
 **Posts** (`/publicacion`)
 - Calendar (month or week), board and metrics, filtered by network and text.

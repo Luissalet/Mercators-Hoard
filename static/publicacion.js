@@ -962,9 +962,7 @@ function wire() {
     savePost({status: "published", published_at: field("published_at").value || dayKey(new Date()) + "T" + pad(new Date().getHours()) + ":" + pad(new Date().getMinutes())});
   });
   $("#upload-post").addEventListener("click", () => $("#upload-post-file").click());
-  $("#upload-post-file").addEventListener("change", async event => {
-    const file = event.target.files[0];
-    event.target.value = "";
+  const attach = async file => {
     if (!file) return;
     if (!state.editing) await savePost();
     const post = state.editing, version = editorVersion;
@@ -984,6 +982,21 @@ function wire() {
       if (selectedDetail?.id === result.post.id) showPostDetail(result.post, false, false);
       message.textContent = "Archivo añadido.";
     } catch (error) { message.textContent = error.message; }
+  };
+  $("#upload-post-file").addEventListener("change", event => { const file = event.target.files[0]; event.target.value = ""; void attach(file); });
+  // In the open editor, a photo or clip dropped on it is attached and Ctrl+S saves.
+  const carries = event => Array.from(event.dataTransfer?.types || []).includes("Files");
+  $("#editor").addEventListener("dragover", event => { if (!carries(event)) return; event.preventDefault(); $("#upload-post").style.outline = "2px dashed currentColor"; });
+  $("#editor").addEventListener("dragleave", event => { if (!$("#editor").contains(event.relatedTarget)) $("#upload-post").style.outline = ""; });
+  $("#editor").addEventListener("drop", event => {
+    if (!carries(event)) return;
+    event.preventDefault(); $("#upload-post").style.outline = "";
+    void attach([...event.dataTransfer.files].find(file => /^(image|video)\//.test(file.type)));
+  });
+  $("#editor").addEventListener("keydown", event => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "s") return;
+    event.preventDefault();
+    editorForm().requestSubmit();
   });
   $("#delete-post").addEventListener("click", async () => {
     if (!state.editing || !confirm("¿Borrar esta publicación y sus métricas? No se puede deshacer (puedes archivarla en su lugar).")) return;

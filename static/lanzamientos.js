@@ -270,6 +270,37 @@ async function addFiles(files) {
     catch (error) { fail(error); return; }
   }
 }
+// Files dropped anywhere on an open launch are added to it, like with its two "add" buttons.
+function dropFiles() {
+  let depth = 0, notice = null;
+  const carries = event => Array.from(event.dataTransfer?.types || []).includes("Files");
+  const open = () => current && document.getElementById("launch-media") && !document.getElementById("launch-dialog").open;
+  const hide = () => { depth = 0; notice?.remove(); notice = null; };
+  window.addEventListener("dragenter", event => {
+    if (!carries(event) || !open()) return;
+    event.preventDefault(); depth += 1;
+    if (notice) return;
+    notice = el("div", {role: "status", style: "position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:40;pointer-events:none;white-space:nowrap;padding:.7rem 1.1rem;background:var(--hoard-sunken);border:1px dashed var(--hoard-accent);border-radius:var(--hoard-radius-sm)"}, T("Suelta para añadirlo", "Drop to add it"));
+    document.body.append(notice);
+  });
+  window.addEventListener("dragover", event => { if (carries(event) && open()) event.preventDefault(); });
+  window.addEventListener("dragleave", event => { if (carries(event) && notice && --depth <= 0) hide(); });
+  window.addEventListener("drop", event => {
+    hide();
+    if (!carries(event) || !open() || event.defaultPrevented) return;
+    event.preventDefault();
+    void addFiles([...event.dataTransfer.files]);
+  });
+}
+dropFiles();
+// Ctrl+S saves the form being written in (the listing one if the focus is elsewhere).
+document.addEventListener("keydown", event => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "s") return;
+  const form = event.target.closest?.("form.launch-form") || document.querySelector("#launch-listing form.launch-form");
+  if (!form) return;
+  event.preventDefault();
+  form.requestSubmit();
+});
 async function removeFile(file, control) {
   const got = await change("/api/launches/remove-file", {file_id: file.id}, control);
   if (got) say(T(`Quitado: ${file.name}`, `Removed: ${file.name}`), got.undo ? () => void api("/api/launches/add", got.undo.arguments).then(back => set(back.launch), fail) : null);
@@ -297,7 +328,18 @@ function drawMedia() {
     button("‹", () => void move(media, current.photo, current.photo - 1), {disabled: current.photo === 0, "aria-label": T("Mover antes", "Move earlier")}),
     button("›", () => void move(media, current.photo, current.photo + 1), {disabled: current.photo === media.length - 1, "aria-label": T("Mover después", "Move later")}),
     button(T("Quitar", "Remove"), event => void removeFile(now, event.currentTarget), {class: "ghost danger"})) : null;
-  const strip = el("div", {class: "launch-strip"}, media.map((f, i) => el("button", {type: "button", "aria-pressed": String(i === current.photo), title: f.name, onclick: () => { current.photo = i; drawMedia(); }},
+  const strip = el("div", {class: "launch-strip"}, media.map((f, i) => el("button", {type: "button", "aria-pressed": String(i === current.photo), title: f.name, draggable: "true", onclick: () => { current.photo = i; drawMedia(); },
+      // Arrows choose the photo and Alt+arrows move it; dragging it onto another takes that place.
+      onkeydown: event => {
+        const step = {ArrowLeft: -1, ArrowRight: 1}[event.key], to = i + (step || 0);
+        if (!step || to < 0 || to >= media.length) return;
+        event.preventDefault();
+        const focus = () => document.querySelectorAll(".launch-strip button")[to]?.focus();
+        if (event.altKey) void move(media, i, to).then(focus); else { current.photo = to; drawMedia(); focus(); }
+      },
+      ondragstart: event => { event.dataTransfer.setData("application/x-mercator-photo", String(i)); event.dataTransfer.effectAllowed = "move"; },
+      ondragover: event => { if (event.dataTransfer.types.includes("application/x-mercator-photo")) event.preventDefault(); },
+      ondrop: event => { const from = event.dataTransfer.getData("application/x-mercator-photo"); if (from === "") return; event.preventDefault(); if (Number(from) !== i) void move(media, Number(from), i); }},
     f.role === "photo" ? el("img", {src: f.url, alt: f.name}) : el("span", null, T("vídeo", "clip")))));
   document.getElementById("launch-media").replaceChildren(
     box(T("Fotos y vídeos", "Photos and clips"), stage, tools, strip,

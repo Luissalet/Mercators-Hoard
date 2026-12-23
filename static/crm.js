@@ -212,6 +212,7 @@
       const input = form.elements.namedItem(key);
       if(input) input.value = Array.isArray(value) ? value.join('\n') : value;
     }
+    form.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='s'){e.preventDefault();form.requestSubmit();}};
     form.onsubmit=e=>{e.preventDefault();void work(async()=>{
       const payload=values(form);
       const savedKind=currentKind;
