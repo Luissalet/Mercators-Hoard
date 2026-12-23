@@ -121,7 +121,7 @@ async function showList() {
       box.replaceChildren(launches.length ? table(T("Lanzamientos", "Launches"), [T("Lanzamiento", "Launch"), T("Precio", "Price"), T("Estado", "State")],
         launches.map(l => {
           const cover = l.cover || l.proposed?.cover;
-          return el("tr", null,
+          return el("tr", {"data-hoard-thing": l.ref, "data-hoard-type": "product", "data-hoard-title": l.title},
             el("td", null, el("a", {href: `#lanzamiento-${l.id}`, class: "launch-name"},
               cover ? el("img", {src: cover, alt: "", loading: "lazy"}) : el("span", {class: "launch-nophoto"}), el("span", null, l.title))),
             el("td", null, money(l.price || l.proposed?.price, l.currency) || "—"),
@@ -232,7 +232,7 @@ function drawHead() {
   const copy = family.copyButton(l.ref, EN ? "en" : "es");
   copy.className = "ghost";
   document.getElementById("launch-head").replaceChildren(
-    el("h2", {tabindex: "-1"}, l.title),
+    el("h2", {tabindex: "-1", "data-hoard-thing": l.ref, "data-hoard-type": "product", "data-hoard-title": l.title, "data-hoard-drag": "off"}, l.title),
     el("div", {class: "post-detail-actions"},
       button(T("Volver a la lista", "Back to the list"), () => go("lanzamientos")),
       l.status === "out" ? el("span", {class: "badge ok"}, T("A la venta", "On sale")) : button(T("Marcar a la venta", "Mark as on sale"), () => sellDialog()),
@@ -528,7 +528,7 @@ function drawPosts() {
     el("div", {class: "launch-fields"}, field(T("La primera", "The first"), start), field(T("Hora", "Time"), hour), field(T("Ritmo", "Pace"), every)),
     el("div", {class: "launch-row"}, el("button", {type: "submit", class: "ghost"}, T("Planear publicaciones", "Plan posts"))));
   document.getElementById("launch-posts").replaceChildren(box(T("Publicaciones", "Posts"),
-    l.posts.length ? el("ul", {class: "launch-files"}, l.posts.map(post => el("li", null, el("a", {href: `/publicacion#post-${post.id}`}, `${label(post.platform)} · ${post.title || post.id}`),
+    l.posts.length ? el("ul", {class: "launch-files"}, l.posts.map(post => el("li", {"data-hoard-thing": `hoard://mercator/post/${post.id}`, "data-hoard-type": "text", "data-hoard-title": post.title || null}, el("a", {href: `/publicacion#post-${post.id}`}, `${label(post.platform)} · ${post.title || post.id}`),
       el("small", null, post.scheduled_at ? when(post.scheduled_at) : post.status === "published" ? T("publicada", "published") : T("sin fecha", "no date"))))) : el("p", {class: "empty"}, T("Sin publicaciones.", "No posts.")),
     el("details", null, el("summary", null, l.posts.length ? T("Añadir publicaciones", "Add posts") : T("Planear publicaciones", "Plan posts")), form)));
   if (!l.posts.length) document.querySelector("#launch-posts details").open = true;
@@ -654,7 +654,7 @@ function drawSeries(data) {
     const name = i.proposed || i.title || i.name;
     const state = i.state === "failed" ? i.message || T("No ha salido", "Failed") : i.state === "running" ? step(i.step) : i.state === "waiting" ? T("En espera", "Waiting")
       : i.waiting ? T(`${i.waiting} por decidir`, `${i.waiting} to decide`) : T("Conservada", "Kept");
-    return el("tr", {"data-item": String(i.n)},
+    return el("tr", {"data-item": String(i.n), "data-hoard-thing": i.ref, "data-hoard-type": "product", "data-hoard-title": name},
       el("td", null, el(i.launch_id ? "a" : "span", {class: "launch-name", href: i.launch_id ? `#lanzamiento-${i.launch_id}` : null},
         i.cover ? el("img", {src: i.cover, alt: "", loading: "lazy"}) : el("span", {class: "launch-nophoto"}), el("span", null, name)),
         i.findings?.length ? el("ul", {class: "launch-notes"}, i.findings.map(f => el("li", null, f[EN ? "en" : "es"]))) : null,

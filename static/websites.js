@@ -130,6 +130,7 @@ function renderList() {
     const row = element("li", "", "site-row");
     const name = element("h3", site.title, "site-name");
     row.dataset.site = site.slug;
+    row.dataset.hoardThing = "hoard://mercator/website/" + site.slug; row.dataset.hoardType = "page"; row.dataset.hoardTitle = site.title;
     const state = element("span", words(site.state), "site-state");
     state.dataset.state = site.state;
     const heading = element("div", "", "site-heading");

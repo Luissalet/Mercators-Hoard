@@ -132,7 +132,9 @@ function renderSalesBatch() {
     result.append(copy);
   }
   const meta = el("p", "sales-batch-meta", `Fuente registrada: ${data.source} · Importado: ${dateLabel(data.imported_at)} · Filas procesadas del CSV: ${number(data.rows)} · Ventas añadidas: ${number(data.count)}`);
-  meta.title = data.imported_at; result.append(meta);
+  meta.title = data.imported_at;
+  if (data.ref) Object.assign(meta.dataset, { hoardThing: data.ref, hoardType: "expense", hoardDrag: "off" });
+  result.append(meta);
   const totals = el("div", "sales-batch-currencies");
   for (const item of data.by_currency) totals.append(el("span", "", `${item.income} ${item.currency} añadidos`));
   result.append(totals, el("p", "sales-batch-note", "Sólo las ventas nuevas de esta importación; las ya registradas quedan fuera. Importes del CSV por moneda, sin conversión ni cálculo de beneficio o cobro."));
@@ -253,6 +255,7 @@ function showCatalog(data) {
   const body = $("#catalog-items"); body.replaceChildren();
   for (const item of data.items) {
     const row = el("tr"), product = el("td", "", item.title);
+    Object.assign(row.dataset, { hoardThing: "hoard://mercator/product/" + encodeURIComponent(item.id), hoardType: "product", hoardTitle: item.title });
     product.append(el("small", "catalog-id", `ID local: ${item.id}`));
     const preview = el("a", "catalog-card-link", "Comparar portada");
     preview.href = "/?" + new URLSearchParams({catalog_preview: item.id}) + "#catalogo";

@@ -69,7 +69,7 @@
     $('#crm-page').textContent=total ? `Página ${Math.floor(offset/50)+1} de ${Math.ceil(total/50)}` : 'Sin registros';
     const table=$('#crm-deals');table.replaceChildren();
     if(!listing.deals.length){const tr=node('tr'),td=node('td',filters.elements.company_id.value?'No hay oportunidades de esta empresa con los filtros actuales.':total?'No hay más resultados en esta página.':'Añade una empresa y su primera oportunidad, o cambia los filtros.');td.colSpan=5;tr.append(td);table.append(tr);}
-    for(const row of listing.deals){const tr=node('tr');const first=node('td'),button=node('button',row.title);button.type='button';button.onclick=()=>void work(()=>edit('deal',row.id));first.append(button,node('small',row.company_name));tr.append(first,node('td',row.project||'Sin proyecto'),node('td',labels[row.stage]),node('td',`${row.amount} ${row.currency}`));const next=node('td',row.next_action||'Sin próxima acción');next.append(node('small',row.due_on||'Sin fecha'));tr.append(next);table.append(tr);}
+    for(const row of listing.deals){const tr=node('tr');if(row.ref)Object.assign(tr.dataset,{hoardThing:row.ref,hoardType:'contact',hoardTitle:row.title});const first=node('td'),button=node('button',row.title);button.type='button';button.onclick=()=>void work(()=>edit('deal',row.id));first.append(button,node('small',row.company_name));tr.append(first,node('td',row.project||'Sin proyecto'),node('td',labels[row.stage]),node('td',`${row.amount} ${row.currency}`));const next=node('td',row.next_action||'Sin próxima acción');next.append(node('small',row.due_on||'Sin fecha'));tr.append(next);table.append(tr);}
     const companies=$('#crm-companies');companies.replaceChildren();
     for(const row of listing.companies){const button=node('button',row.name);button.type='button';button.onclick=()=>void work(()=>edit('company',row.id));companies.append(button);}
     if(listing.company_total>listing.companies.length)companies.append(node('p',`Se muestran ${listing.companies.length} de ${listing.company_total} empresas. Usa los filtros o la paginación.`));
@@ -102,6 +102,7 @@
       group.append(node('summary', words[key] + ' (' + count + ')'));
       for (const row of items) {
         const item = node('li'), open = node('button', row.title);
+        if (row.ref) Object.assign(item.dataset, {hoardThing: row.ref, hoardType: 'contact', hoardTitle: row.title});
         open.type = 'button';
         open.onclick = () => void work(async () => {
           await edit('deal', row.id);

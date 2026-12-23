@@ -146,6 +146,7 @@ async function loadQueue() {
       section.append(el("h3", "", words[key] + " (" + count + ")"), list);
       for (const item of items) {
         const row = el("li"), button = el("button", "ghost", item.title || words.noTitle);
+        row.dataset.hoardThing = "hoard://mercator/post/" + item.id; row.dataset.hoardType = "text"; row.dataset.hoardTitle = item.title || words.noTitle;
         button.type = "button";
         button.onclick = () => openPostDetail(item.id);
         row.append(button, el("small", "", [platformLabel(item.platform), item.scheduled_at].filter(Boolean).join(" · ")));
@@ -181,6 +182,11 @@ function chip(post) {
   if (time) button.append(el("small", "", time));
   button.append(document.createTextNode(post.title || post.caption.slice(0, 40) || post.media_ref || `#${post.id}`));
   button.addEventListener("click", () => openPostDetail(post.id));
+  // The mark sits on a box inside the button, so that Space on the focused button still presses it.
+  const face = el("span");
+  Object.assign(face.dataset, { hoardThing: post.ref || "hoard://mercator/post/" + post.id, hoardType: "text", hoardTitle: post.title || post.caption.slice(0, 40) });
+  face.append(...button.childNodes);
+  button.append(face);
   return button;
 }
 
@@ -242,6 +248,7 @@ function renderBoard() {
     column.append(head);
     for (const post of posts) {
       const card = el("div", "card st-" + post.status);
+      card.dataset.hoardThing = post.ref || "hoard://mercator/post/" + post.id; card.dataset.hoardType = "text"; card.dataset.hoardTitle = post.title || post.caption.slice(0, 60);
       const title = el("h4"), open = el("button", "post-card-title", post.title || post.caption.slice(0, 60) || `#${post.id}`);
       open.type = "button";
       open.addEventListener("click", () => openPostDetail(post.id));
@@ -369,6 +376,7 @@ function showPostDetail(post, arrived = false, focus = true) {
   detail.lang = family.language;
   detail.hidden = false;
   heading.textContent = title;
+  heading.dataset.hoardThing = post.ref || "hoard://mercator/post/" + post.id; heading.dataset.hoardType = "text"; heading.dataset.hoardTitle = title; heading.dataset.hoardDrag = "off";
   $("#post-detail-close").textContent = words("list");
   $("#post-detail-edit").textContent = words("edit");
   $("#post-detail-edit").hidden = false;
