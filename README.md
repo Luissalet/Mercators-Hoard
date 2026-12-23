@@ -6,7 +6,7 @@ Prepares, publishes and sells what you make: launches with their photos, listing
 
 ## What it is
 
-Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) and only goes online to read figures from the services you configure. It does not post to any network or shop: it prepares what you will upload and keeps track of what happens next. There is one interface, in Spanish and English, with a light and a dark theme, and it fits a phone.
+Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) and only goes online to read figures from the services you configure. It does not post to any network or shop: it prepares what you will upload and keeps track of what happens next. The interface is in Spanish, with several sections also in English, has a dark theme and fits a phone.
 
 ## What it does
 
@@ -22,11 +22,12 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 - Brings in related photos, renders and texts found in the other apps.
 - A change proposed by another app or by the model waits under **To decide** inside the launch, where it is kept or discarded.
 
-**Posts** (`/#publicaciones`, also `/publicacion`)
-- Month, week, board, list and results. Drag a post to another day to move its date, or to another column to change its status; both can be undone. A thing from another app dropped on a day becomes its draft.
-- The list groups overdue posts, the next seven days, those without a date and those published.
-- Each post keeps its network (Instagram Reel or post, TikTok, YouTube Short or video, X, Cults3D, other), status, date, title, text, hashtags, file, link and notes, with the character limit of its network. **Mark as published** records the link and time: the content is uploaded separately. **Upload a photo or video** attaches the file from the editor.
-- **Suggest texts** asks the local model for up to three. **Write another from this one** copies the content without dates, link or results. **Save to the memory** shares its card with the central memory.
+**Posts** (`/publicacion`)
+- Calendar (month or week), board and metrics, filtered by network and text.
+- **Publication queue** groups overdue posts, the next seven days and those without a date.
+- **From a medium** finds or creates the draft of a thing from another app, by searching the central memory or giving its `hoard://` reference.
+- Each post keeps its network (Instagram Reel or post, TikTok, YouTube Short or video, X, Cults3D, other), status, date, title, text, hashtags, file, link and notes, with the character limit of its network. **Mark published** records the link and time: the content is uploaded separately. **Upload a photo or video** attaches the file from the editor.
+- **Suggest text** asks the local model for up to three. **Use as a base** copies the content without dates, link or results. **Save to central memory** shares its card with the central memory.
 - **Results**: readings by hand or from CSV (YouTube Studio, Instagram and TikTok formats recognised, editable columns), trend, comparison of two moments with the version of the piece in force, totals per network and best days and hours. Missing data stays empty and currencies are not mixed.
 - **Source**: the piece it comes from, its versions, findings that arrive from other apps and the readings sent for analysis, with a delivery check.
 - **Download scheduled (.ics)** takes what is on screen to your calendar. See [docs/calendar-export.md](docs/calendar-export.md).
@@ -34,33 +35,30 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 **Catalogue** (`/#catalogo`)
 - Reads product folders (`MERCATOR_PRODUCTS_DIR`) and their `cults3d.json` without changing them. Filters by text, without tags and without a listing.
 - Compares each photo as a desktop (16:9) and phone (4:5) cover, filled or whole. Takes up to 24 PNG, JPEG or WebP files of 12 MiB and 50 megapixels, and marks those it cannot show.
-- **Bring from Vulcan** adds its catalogue of listings. **Prepare it for sale** opens a launch with the product.
+- **Bring from Vulcan** adds its catalogue of listings; a cut answer is asked again product folder by product folder, and it says how many are missing. **Prepare it for sale** opens a launch with the product.
 
 **Sales** (`/#ventas`)
 - Imports the shop CSV by mapping date, product and amount; currency and order are optional (EUR when there is no currency). Understands comma, semicolon and tab, `1.234,56`, `1,234.56`, `28/09/2026`, `Sep 14, 2026`… Importing the same file again does not duplicate sales.
 - Income per month and product, per currency and never added together. Each import can be opened and undone.
 
-**Sites and forms** (`/#webs`, `/#formularios`, also `/websites`)
+**Sites and forms** (`/websites`)
 - Publishes a folder or ZIP at a fixed address on this computer, with its own Python server if it has one. The same short name updates it; it can be taken down and the last change undone without losing its form entries. Mercator brings active sites back when it starts.
-- Entries from every site reach one inbox: pending, handled or all. **Turn into a deal** creates the deal with the message, or opens the one it already had.
+- Each site has its inbox: pending, handled or all. **Create or open deal** creates the deal with the message, or opens the one it already had.
 - Agents can test a form with a synthetic entry, undo the test and export the site as a ZIP with its checksum.
 - [Package, form and public destination formats](docs/website-publishing.md).
 
 **Projects** (`/#proyectos`)
-- Accounts and 30-day sign-ups from Supabase, and seven-day requests and errors from Cloudflare, for WatchHoard and BookHoard. Read on start, every six hours and with **Read now**. Each source says whether it is connected and when it was read; if one fails, its figure stays empty.
+- Accounts and 30-day sign-ups from Supabase, and seven-day requests and errors from Cloudflare, for WatchHoard and BookHoard. Read on start, every six hours and with **Actualizar datos**. Each source says whether it is connected and when it was read; if one fails, its figure stays empty.
 
 **Visits** (`/#analitica`)
 - Queries the Plausible Stats v2 API and keeps the exact query, response, source and time: total, by day, page, source or country, over relative periods or between two dates. Compares two saved queries, runs them again and saves them as JSON. Agents can also use nested filters, ordering and up to 1000 rows per page.
 - Set `PLAUSIBLE_API_KEY` in the server environment and `PLAUSIBLE_URL` if needed (default `https://plausible.io`; custom origins use HTTPS or loopback HTTP). Mercator does not install tracking scripts.
 
-**Clients** (`/#crm`, `/#empresas`)
-- Deals grouped by their next step: overdue, today, next seven days, later, no date and closed. Filter by text, stage, project, owner and company; the bottom bar carries open, weighted and won amounts per currency (estimates; won does not mean paid).
+**Clients** (`/#crm`)
+- Deals grouped by their next step: overdue, today, next seven days, later, no date and closed. Filter by text, stage, project, owner and company; a summary carries open, weighted and won amounts per currency (estimates; won does not mean paid).
 - Each deal keeps its company, stage, amount, probability, next step, documents and notes, and its history of conversations and changes. The date of a conversation is kept apart from the date it was recorded.
 - **Record the step as a commitment** creates it in People with its date and contact. Exports to CSV and JSON. A dated follow-up appears in the family agenda.
 - Only changed fields are saved, so whatever an agent edits in others at the same time is kept.
-
-**Across the app**
-- Ctrl K searches and acts: open anything, prepare a launch, write a post or run an action on what is selected. Space shows a quick look. Everything can be dragged to the tray and to the other apps.
 
 ## How to run it
 
@@ -128,7 +126,7 @@ Events include `mercator.post.scheduled`, `mercator.post.published`, `mercator.p
 | `launch_series.py`, `launch_writer.py`, `launch_rights.py` | folders of pieces: following and proposals, listing and price written from the measured figures, characters and brands of others |
 | `mercator_materials.py`, `mercator_proposals.py` | family materials and proposals |
 | `hoard_link/` | vendored shared family library and its [licence](hoard_link/LICENSE) |
-| `static/` | interface: `shell.js` (frame and addresses), `ui.js` (shared pieces) and one module per section |
+| `static/` | interface: plain HTML, CSS and JavaScript (`index.html`, `lanzamientos.html`, `publicacion.html`, `websites.html`) |
 | `docs/` | calendar export, website publishing and copilot references |
 | `tests/` | Python and JS tests |
 | `data/` | SQLite database, token, copilot space (not tracked) |

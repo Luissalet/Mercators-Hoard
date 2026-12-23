@@ -369,9 +369,9 @@ $("#catalog-vulcan").onclick = async event => {
     const response = await fetch("/api/catalog/from-vulcan", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
     const result = await response.json();
     if (!response.ok || result.ok === false) throw new Error(result.error || "No se pudieron traer las fichas de Vulcan.");
-    await readCatalog();
     await load();
-    $("#catalog-status").textContent = `${number(result.added)} fichas nuevas, ${number(result.updated)} al día.`;
+    await readCatalog();
+    $("#catalog-status").textContent = `${number(result.added)} fichas nuevas, ${number(result.updated + result.unchanged)} al día.` + (result.missing ? ` Vulcan no ha enviado ${number(result.missing)}.` : "");
   } catch (error) { $("#catalog-status").textContent = error.message; }
   finally { button.disabled = false; }
 };

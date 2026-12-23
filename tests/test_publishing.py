@@ -411,6 +411,23 @@ class CatalogTests(Base):
             called.return_value = {"ok": True, "result": {"ok": True, "listings": changed}}
             self.assertEqual(self.call("catalog_from_vulcan")["updated"], 1)
 
+    def test_a_cut_catalogue_is_asked_again_folder_by_folder(self):
+        root = self.data / "products"
+        for name in ("Pikachu", "Solo"):
+            (root / name).mkdir(parents=True)
+        one, two = self.LISTINGS[0], self.LISTINGS[1]
+
+        def vulcan(app, tool, args, timeout=0):
+            if not args:
+                return {"ok": True, "result": {"ok": True, "listings": [one], "count": 3, "truncated": {"reason": "cap"}}}
+            found = [two] if args["folder"].endswith("Solo") else [one]
+            return {"ok": True, "result": {"ok": True, "listings": found, "count": 1}}
+
+        with patch.object(mercator_family, "call", vulcan), \
+                patch.object(mercator, "secrets", return_value={"MERCATOR_PRODUCTS_DIR": str(root)}):
+            result = self.call("catalog_from_vulcan")
+        self.assertEqual((result["received"], result["added"], result["missing"]), (2, 2, 1))
+
     def test_vulcan_not_running_or_bad_answer(self):
         with patch.object(mercator_family, "call", return_value={"ok": False, "error": "hub not reachable"}):
             result = self.call("catalog_from_vulcan")

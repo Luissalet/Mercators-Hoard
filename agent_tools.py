@@ -511,19 +511,40 @@ def sales_batch_get(args: dict) -> dict:
     return mercator.sales_batch(args.get("batch"))
 
 
-def catalog_from_vulcan(args: dict) -> dict:
-    call_args = {"folder": args["folder"]} if args.get("folder") else {}
-    answer = mercator_family.call("vulcan", "listings_export_catalog", call_args, timeout=120.0)
+def _vulcan_catalog(folder: str) -> tuple[dict | None, str]:
+    """One answer of Vulcan's ``listings_export_catalog``: ``(payload, "")`` or ``(None, why)``."""
+    answer = mercator_family.call("vulcan", "listings_export_catalog", {"folder": folder} if folder else {}, timeout=120.0)
     if not answer.get("ok"):
-        return {"ok": False, "error": "Vulcan no respondió: " + str(answer.get("error") or "¿está Vulcan arrancado?")[:200]}
+        return None, "Vulcan no respondió: " + str(answer.get("error") or "¿está Vulcan arrancado?")[:200]
     payload = answer.get("result")
     if isinstance(payload, dict) and payload.get("ok") is False:
-        return {"ok": False, "error": "Vulcan: " + str(payload.get("error") or "error")[:200]}
-    listings = payload.get("listings") if isinstance(payload, dict) else None
-    if not isinstance(listings, list):
-        return {"ok": False, "error": "Vulcan devolvió un formato de catálogo desconocido"}
+        return None, "Vulcan: " + str(payload.get("error") or "error")[:200]
+    if not isinstance(payload, dict) or not isinstance(payload.get("listings"), list):
+        return None, "Vulcan devolvió un formato de catálogo desconocido"
+    return payload, ""
+
+
+def catalog_from_vulcan(args: dict) -> dict:
+    import mercator
+    folder = str(args.get("folder") or "")
+    payload, why = _vulcan_catalog(folder)
+    if payload is None:
+        return {"ok": False, "error": why}
+    listings, missing = payload["listings"], 0
+    if payload.get("truncated"):
+        # A long answer arrives cut: ask again for each product folder, and say how many are still not here.
+        by_ref = {str(item.get("ref")): item for item in listings if isinstance(item, dict)}
+        base = Path(folder) if folder and Path(folder).is_dir() else mercator.product_root()
+        total = payload.get("count") if isinstance(payload.get("count"), int) else len(by_ref)
+        for child in sorted(base.iterdir()) if base.is_dir() else []:
+            if len(by_ref) >= total:
+                break
+            if child.is_dir():
+                part, _ = _vulcan_catalog(str(child))
+                by_ref.update({str(item.get("ref")): item for item in (part or {}).get("listings", []) if isinstance(item, dict)})
+        listings, missing = list(by_ref.values()), max(0, total - len(by_ref))
     counts = _store(lambda c: cults_catalog.upsert(c, listings, "vulcan"))
-    return {"ok": True, "received": len(listings), **counts}
+    return {"ok": True, "received": len(listings), "missing": missing, **counts}
 
 
 def catalog_search(args: dict) -> dict:

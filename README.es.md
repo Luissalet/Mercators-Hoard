@@ -6,7 +6,7 @@ Prepara, publica y vende lo que uno hace: lanzamientos con sus fotos, ficha, pre
 
 ## Qué es
 
-Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo sale a internet para leer las cifras de los servicios que configures. No publica en ninguna red ni tienda: prepara lo que vas a subir y lleva la cuenta de lo que pasa después. La interfaz es una sola, en castellano e inglés, con tema claro y oscuro, y cabe en un móvil.
+Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo sale a internet para leer las cifras de los servicios que configures. No publica en ninguna red ni tienda: prepara lo que vas a subir y lleva la cuenta de lo que pasa después. La interfaz está en castellano, con varias secciones también en inglés, tiene tema oscuro y cabe en un móvil.
 
 ## Qué hace
 
@@ -22,11 +22,12 @@ Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo
 - Trae las fotos, renders y textos relacionados que encuentra en las otras apps.
 - Una propuesta de cambio de otra app o del modelo se ve en **Por decidir**, dentro del lanzamiento, y se conserva o se descarta ahí.
 
-**Publicaciones** (`/#publicaciones`, también `/publicacion`)
-- Mes, semana, tablero, lista y resultados. Arrastrar una publicación a otro día la cambia de fecha; arrastrarla a otra columna, de estado; las dos cosas se deshacen. Una cosa de otra app soltada en un día se convierte en su borrador.
-- La lista agrupa las atrasadas, las de los próximos siete días, las que no tienen fecha y las publicadas.
-- Cada publicación guarda red (Instagram Reel o post, TikTok, YouTube Short o vídeo, X, Cults3D, otra), estado, fecha, título, texto, etiquetas, archivo, enlace y notas, con el límite de caracteres de su red. **Ya está publicada** apunta el enlace y la hora: el contenido se sube aparte. **Subir foto o vídeo** adjunta el archivo desde el editor.
-- **Proponer textos** pide hasta tres al modelo local. **Escribir otra a partir de esta** copia el contenido sin fechas, enlace ni resultados. **Guardar en la memoria** comparte su ficha con la memoria central.
+**Publicaciones** (`/publicacion`)
+- Calendario (mes o semana), tablero y métricas, filtrados por red y texto.
+- **Cola de publicaciones** agrupa las atrasadas, las de los próximos siete días y las que no tienen fecha.
+- **Desde un medio** busca o crea el borrador de una cosa de otra app, buscándola en la memoria central o dando su referencia `hoard://`.
+- Cada publicación guarda red (Instagram Reel o post, TikTok, YouTube Short o vídeo, X, Cults3D, otra), estado, fecha, título, texto, etiquetas, archivo, enlace y notas, con el límite de caracteres de su red. **Marcar publicada** apunta el enlace y la hora: el contenido se sube aparte. **Subir foto o vídeo** adjunta el archivo desde el editor.
+- **Sugerir texto** pide hasta tres al modelo local. **Usar como base** copia el contenido sin fechas, enlace ni resultados. **Guardar en la memoria central** comparte su ficha con la memoria central.
 - **Resultados**: lecturas a mano o por CSV (formatos de YouTube Studio, Instagram y TikTok reconocidos, columnas editables), evolución, comparación de dos momentos con la versión de la pieza que estaba en vigor, totales por red y mejores días y horas. Un dato ausente queda vacío y las monedas no se mezclan.
 - **Origen**: de qué pieza sale, sus versiones, los hallazgos que llegan de otras apps y las lecturas mandadas a analizar, con su comprobación de entrega.
 - **Descargar programadas (.ics)** lleva a tu agenda lo que se ve. Véase [docs/calendar-export.md](docs/calendar-export.md).
@@ -34,33 +35,30 @@ Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo
 **Catálogo** (`/#catalogo`)
 - Lee las carpetas de producto (`MERCATOR_PRODUCTS_DIR`) y sus `cults3d.json` sin modificarlos. Filtra por texto, sin etiquetas y sin ficha.
 - Compara cada foto en portada de ordenador (16:9) y de móvil (4:5), llena o entera. Admite hasta 24 PNG, JPEG o WebP de 12 MiB y 50 megapíxeles, y señala las que no puede enseñar.
-- **Traer de Vulcan** incorpora su catálogo de fichas. **Preparar su venta** abre un lanzamiento con el producto.
+- **Traer de Vulcan** incorpora su catálogo de fichas; si la respuesta llega recortada, se vuelve a pedir carpeta a carpeta de producto y se dice cuántas faltan. **Preparar su venta** abre un lanzamiento con el producto.
 
 **Ventas** (`/#ventas`)
 - Importa el CSV de la tienda asignando fecha, producto e importe; la moneda y el pedido son opcionales (sin moneda, EUR). Entiende coma, punto y coma y tabulador, `1.234,56`, `1,234.56`, `28/09/2026`, `Sep 14, 2026`… Repetir el mismo archivo no duplica ventas.
 - Ingresos por mes y por producto, por moneda y sin sumarlas entre sí. Cada importación se puede abrir y quitar.
 
-**Páginas y formularios** (`/#webs`, `/#formularios`, también `/websites`)
+**Páginas y formularios** (`/websites`)
 - Publica una carpeta o un ZIP en una dirección fija de este equipo, con servidor Python propio si lo trae. El mismo nombre corto la pone al día; se puede retirar y deshacer el último cambio sin perder sus formularios. Mercator vuelve a levantar las páginas activas al arrancar.
-- Los envíos de todas las páginas llegan a un solo buzón: pendientes, tratados o todos. **Pasar a oportunidad** crea la oportunidad con el mensaje, o abre la que ya tenía.
+- Cada página tiene su buzón: pendientes, tratados o todos. **Crear o abrir oportunidad** crea la oportunidad con el mensaje, o abre la que ya tenía.
 - Los agentes pueden probar un formulario con un envío sintético, deshacer la prueba y exportar la página como ZIP con su huella.
 - [Formatos de paquete, formulario y destinos públicos](docs/website-publishing.md).
 
 **Proyectos** (`/#proyectos`)
-- Cuentas y altas de 30 días en Supabase, y peticiones y errores de siete días en Cloudflare, para WatchHoard y BookHoard. Se lee al arrancar, cada seis horas y con **Leer ahora**. Cada fuente dice si está conectada y cuándo se leyó; si falla, su cifra queda vacía.
+- Cuentas y altas de 30 días en Supabase, y peticiones y errores de siete días en Cloudflare, para WatchHoard y BookHoard. Se lee al arrancar, cada seis horas y con **Actualizar datos**. Cada fuente dice si está conectada y cuándo se leyó; si falla, su cifra queda vacía.
 
 **Visitas** (`/#analitica`)
 - Consulta la API Stats v2 de Plausible y guarda la consulta exacta, la respuesta, el origen y la hora: total, por día, página, procedencia o país, en periodos relativos o entre dos fechas. Compara dos consultas guardadas, las repite y las guarda en JSON. Los agentes pueden usar además filtros anidados, orden y hasta 1000 filas por página.
 - Configura `PLAUSIBLE_API_KEY` en el entorno del servidor y, si procede, `PLAUSIBLE_URL` (por defecto `https://plausible.io`; los orígenes propios usan HTTPS o HTTP de bucle local). Mercator no instala scripts de seguimiento.
 
-**Clientes** (`/#crm`, `/#empresas`)
-- Oportunidades agrupadas por su siguiente paso: vencidas, hoy, próximos siete días, más adelante, sin fecha y cerradas. Se filtran por texto, etapa, proyecto, responsable y empresa, y la barra de abajo lleva lo abierto, lo ponderado y lo ganado por moneda (estimaciones; ganado no es cobrado).
+**Clientes** (`/#crm`)
+- Oportunidades agrupadas por su siguiente paso: vencidas, hoy, próximos siete días, más adelante, sin fecha y cerradas. Se filtran por texto, etapa, proyecto, responsable y empresa, y un resumen lleva lo abierto, lo ponderado y lo ganado por moneda (estimaciones; ganado no es cobrado).
 - Cada una guarda empresa, etapa, importe, probabilidad, siguiente paso, documentos y notas, y su historial de conversaciones y cambios. La fecha de una conversación se guarda aparte de la de registro.
 - **Apuntar el paso como compromiso** lo crea en People con su fecha y contacto. Exporta a CSV y JSON. Un seguimiento con fecha aparece en la agenda de la familia.
 - Se guardan solo los campos cambiados, así que lo que un agente toque a la vez en otros se conserva.
-
-**En toda la app**
-- Ctrl K busca y hace: abre cualquier cosa, prepara un lanzamiento, escribe una publicación o ejecuta una acción sobre lo elegido. Espacio enseña un vistazo. Todo se arrastra a la bandeja y a las otras apps.
 
 ## Cómo arrancarlo
 
@@ -126,7 +124,7 @@ Los eventos incluyen `mercator.post.scheduled`, `mercator.post.published`, `merc
 | `launch_series.py`, `launch_writer.py`, `launch_rights.py` | carpetas de piezas: seguimiento y propuestas, ficha y precio escritos con las cifras medidas, personajes y marcas ajenas |
 | `mercator_materials.py`, `mercator_proposals.py` | materiales y propuestas de la familia |
 | `hoard_link/` | biblioteca compartida de la familia y su [licencia](hoard_link/LICENSE) |
-| `static/` | interfaz: `shell.js` (marco y direcciones), `ui.js` (piezas comunes) y un módulo por sección |
+| `static/` | interfaz: HTML, CSS y JavaScript sueltos (`index.html`, `lanzamientos.html`, `publicacion.html`, `websites.html`) |
 | `docs/` | referencias de exportación de calendario, publicación web y copiloto |
 | `tests/` | pruebas de Python y JS |
 | `data/` | base SQLite, token, espacio del copiloto (no versionado) |
