@@ -24,7 +24,7 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 - Files dropped on an open launch are added to it; a photo is moved by dragging it (or with Alt and the arrows) and Ctrl+S saves the listing. In the post and client editors Ctrl+S saves too, and a photo or clip can be dropped on a post.
 
 **Posts** (`/publicacion`)
-- Calendar (month or week), board and metrics, filtered by network and text.
+- Calendar (month or week), board, list and metrics, filtered by network and text. A post is dragged to another day or column, with undo.
 - **Publication queue** groups overdue posts, the next seven days and those without a date.
 - **From a medium** finds or creates the draft of a thing from another app, by searching the central memory or giving its `hoard://` reference.
 - Each post keeps its network (Instagram Reel or post, TikTok, YouTube Short or video, X, Cults3D, other), status, date, title, text, hashtags, file, link and notes, with the character limit of its network. **Mark published** records the link and time: the content is uploaded separately. **Upload a photo or video** attaches the file from the editor.
@@ -44,7 +44,7 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 
 **Sites and forms** (`/websites`)
 - Publishes a folder or ZIP at a fixed address on this computer, with its own Python server if it has one. The same short name updates it; it can be taken down and the last change undone without losing its form entries. Mercator brings active sites back when it starts.
-- Each site has its inbox: pending, handled or all. **Create or open deal** creates the deal with the message, or opens the one it already had.
+- Each site has its inbox: pending, handled or all. **Todos los formularios** gathers those of every site. **Create or open deal** creates the deal with the message, or opens the one it already had.
 - Agents can test a form with a synthetic entry, undo the test and export the site as a ZIP with its checksum.
 - [Package, form and public destination formats](docs/website-publishing.md).
 

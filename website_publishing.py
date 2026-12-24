@@ -255,7 +255,7 @@ class Publisher:
             process = subprocess.Popen(runtime, cwd=bundle, stdin=subprocess.PIPE, stdout=log, stderr=log,
                                        env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self._processes[slug] = process
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + 15
         while process.poll() is None and time.monotonic() < deadline:
             with closing(http.client.HTTPConnection(HOST, port, timeout=0.3)) as connection:
                 try:

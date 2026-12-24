@@ -20,8 +20,10 @@ const dictionary = {
     inbox: "Formularios", more: "Ver más", noSubmissions: "Todavía no hay envíos.", testSubmission: "Envío de prueba",
     submissionState: "Estado del envío", allSubmissions: "Todos", pendingSubmission: "Pendientes", handledSubmission: "Tratados",
     markHandled: "Marcar como tratado", markPending: "Volver a pendiente", filteredInboxEmpty: "No hay envíos con este estado.",
-    openDeal: "Crear o abrir oportunidad", company: "Empresa", noCompanies: "Añade una empresa en Clientes para continuar.",
-    addCompany: "Abrir Clientes", allReceipts: "Volver a todos los envíos",
+    allInboxes: "Todos los formularios", updateSite: "Poner al día", updateReady: "Revisa los datos y pulsa Publicar en este PC.",
+    newCompany: "Nueva empresa", companyName: "Nombre de la empresa",
+    openDeal: "Crear o abrir oportunidad", company: "Empresa",
+    allReceipts: "Volver a todos los envíos",
     unknown_submission: "Este envío ya no está.",
     busy: "Guardando…", publishedNotice: "Web publicada.", unpublishedNotice: "Web despublicada. Puedes deshacer el cambio.",
     restoredNotice: "Cambio deshecho.", readFailed: "No se han podido leer los datos. Pulsa Actualizar para reintentar.",
@@ -58,8 +60,10 @@ const dictionary = {
     inbox: "Form submissions", more: "Show more", noSubmissions: "There are no submissions yet.", testSubmission: "Test submission",
     submissionState: "Submission status", allSubmissions: "All", pendingSubmission: "Pending", handledSubmission: "Handled",
     markHandled: "Mark as handled", markPending: "Make pending again", filteredInboxEmpty: "No submissions in this state.",
-    openDeal: "Create or open deal", company: "Company", noCompanies: "Add a company in Customers to continue.",
-    addCompany: "Open Customers", allReceipts: "Back to all submissions",
+    allInboxes: "Every form", updateSite: "Update", updateReady: "Check the details and select Publish on this PC.",
+    newCompany: "New company", companyName: "Company name",
+    openDeal: "Create or open deal", company: "Company",
+    allReceipts: "Back to all submissions",
     unknown_submission: "This submission is no longer available.",
     busy: "Saving…", publishedNotice: "Website published.", unpublishedNotice: "Website unpublished. You can undo this change.",
     restoredNotice: "Change undone.", readFailed: "Could not load the data. Select Refresh to retry.",
@@ -147,7 +151,7 @@ function renderList() {
     }
     const controls = element("div", "", "site-actions");
     const copy = family.copyButton("hoard://mercator/website/" + site.slug, language.value);
-    controls.append(action("inbox", () => openInbox(site)), copy);
+    controls.append(action("inbox", () => openInbox(site)), action("updateSite", () => prepareUpdate(site)), copy);
     if (site.active) controls.append(action("stop", () => change("/unpublish", {slug: site.slug}, "unpublishedNotice")));
     if (site.undo_token) {
       controls.append(action("undo", () => change("/undo", {slug: site.slug, undo_token: site.undo_token}, "restoredNotice")));
@@ -157,6 +161,16 @@ function renderList() {
   }));
 }
 
+// The form with what this site was published from, to publish it again.
+function prepareUpdate(site) {
+  const form = $("publish");
+  for (const [key, value] of Object.entries({source: site.source, slug: site.slug, title: site.title, server: site.server})) form.elements[key].value = value || "";
+  if (site.server) form.querySelector("details").open = true;
+  message("updateReady");
+  form.scrollIntoView({block: "nearest"});
+  form.elements.source.focus();
+}
+
 async function refresh() {
   const request = ++listRequest;
   list.setAttribute("aria-busy", "true");
@@ -164,6 +178,7 @@ async function refresh() {
     const current = await api("");
     if (request !== listRequest) return;
     snapshot = current;
+    $("all-inbox").hidden = current.sites.length < 2;
     renderList();
     $("list-message").classList.remove("website-error");
     if (linkedSite !== null) {
@@ -225,11 +240,13 @@ async function change(route, body, notice) {
 
 function renderInbox() {
   if (!selection) return;
-  $("inbox-title").textContent = words("inbox") + " · " + selection.title;
+  $("inbox-title").textContent = selection.slug ? words("inbox") + " · " + selection.title : words("allInboxes");
   $("submissions").replaceChildren(...receiptItems.map(record => {
     const row = element("li", "", "submission-row");
     const heading = element("div", "", "site-heading");
     row.dataset.reference = record.reference;
+    const site = record.site || selection;
+    if (record.site) heading.append(element("span", record.site.title, "site-state"));
     heading.append(element("strong", record.reference), element("span", record.created_at + " UTC", "website-muted"));
     if (record.test) heading.append(element("span", words("testSubmission"), "site-state"));
     if (record.handled) heading.append(element("span", words("handledSubmission"), "site-state"));
@@ -243,7 +260,7 @@ function renderInbox() {
       const buttons = [...actions.querySelectorAll("button")].filter(button => !button.disabled);
       for (const button of buttons) button.disabled = true;
       try {
-        await api("/submissions/review", {slug: current.slug, source: record.source,
+        await api("/submissions/review", {slug: site.slug, source: record.source,
           reference: record.reference, handled: !record.handled});
         if (selection === current) await loadInbox();
       } catch (error) {
@@ -269,22 +286,29 @@ async function chooseCompany(record, actions, trigger) {
     if (!response.ok) throw new Error("internal");
     const {companies} = await response.json();
     if (selection !== current || !actions.isConnected) return;
-    if (!companies.length) {
-      message.textContent = words("noCompanies") + " ";
-      const link = element("a", words("addCompany"));
-      link.href = "/#crm";
-      message.append(link);
-      return;
-    }
     message.textContent = "";
-    const label = element("label", words("company") + " "), select = element("select");
+    const label = element("label", words("company") + " "), select = element("select"), name = element("input");
     for (const company of companies) select.append(new Option(company.name, company.id));
+    select.append(new Option(words("newCompany"), ""));
+    name.placeholder = words("companyName"); name.maxLength = 200;
+    name.setAttribute("aria-label", words("companyName"));
+    if (!companies.length && typeof record.fields.name === "string") name.value = record.fields.name;
+    name.hidden = Boolean(select.value);
+    select.onchange = () => { name.hidden = Boolean(select.value); if (!name.hidden) name.focus(); };
     label.append(select);
     const create = action("openDeal", async () => {
+      if (!select.value && !name.value.trim()) { name.focus(); return; }
       create.disabled = true;
       message.textContent = words("busy");
       try {
-        const result = await api("/submissions/deal", {slug: current.slug, source: record.source,
+        if (!select.value) {
+          const added = await fetch("/api/crm/company", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name: name.value.trim()})});
+          if (!added.ok) throw new Error("internal");
+          const {company} = await added.json();
+          select.add(new Option(company.name, company.id), 0);
+          select.value = company.id; name.hidden = true;
+        }
+        const result = await api("/submissions/deal", {slug: (record.site || current).slug, source: record.source,
           reference: record.reference, company_id: select.value});
         if (selection === current) {
           location.href = "/?" + new URLSearchParams({crm: "deal-" + result.deal.id, lang: language.value}) + "#crm";
@@ -294,8 +318,8 @@ async function chooseCompany(record, actions, trigger) {
         create.disabled = false;
       }
     });
-    trigger.replaceWith(label, create);
-    select.focus();
+    trigger.replaceWith(label, name, create);
+    (select.value ? select : name).focus();
   } catch {
     if (selection === current) message.textContent = words("internal");
   } finally {
@@ -312,9 +336,9 @@ async function loadInbox(more = false) {
   extra.disabled = true;
   try {
     const state = $("inbox-filter").value, target = receiptTarget;
-    const query = new URLSearchParams({slug: selection.slug, offset: more ? receiptOffset : 0,
+    const query = new URLSearchParams({slug: selection.slug || "", offset: more ? receiptOffset : 0,
       ...(target || {state})});
-    const result = await api("/submissions?" + query);
+    const result = selection.slug ? await api("/submissions?" + query) : await everyInbox(state);
     if (request !== receiptRequest) return;
     receiptOffset = result.next_offset;
     receiptItems = more ? receiptItems.concat(result.submissions) : result.submissions;
@@ -331,6 +355,20 @@ async function loadInbox(more = false) {
   } finally {
     if (request === receiptRequest) extra.disabled = false;
   }
+}
+
+// What has arrived at every site, the newest first.
+async function everyInbox(state) {
+  const each = await Promise.all(snapshot.sites.map(async site => {
+    const rows = [];
+    for (let offset = 0; offset !== null && rows.length < 1000;) {
+      const page = await api("/submissions?" + new URLSearchParams({slug: site.slug, offset, state}));
+      rows.push(...page.submissions.map(record => ({...record, site})));
+      offset = page.next_offset;
+    }
+    return rows;
+  }));
+  return {submissions: each.flat().sort((a, b) => b.created_at.localeCompare(a.created_at)), next_offset: null};
 }
 
 function openInbox(site, target = null) {
@@ -362,6 +400,11 @@ language.addEventListener("change", () => {
   if (selection && !receiptItems.length) loadInbox();
 });
 $("reload").addEventListener("click", refresh);
+$("all-inbox").addEventListener("click", () => {
+  openInbox({slug: null, title: ""});
+  $("inbox-filter").value = "pending";
+  void loadInbox();
+});
 $("inbox-back").addEventListener("click", () => {
   params.delete("source"); params.delete("receipt");
   history.replaceState(null, "", location.pathname + (params.size ? "?" + params : ""));

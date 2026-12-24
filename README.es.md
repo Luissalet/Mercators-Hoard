@@ -24,7 +24,7 @@ Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo
 - Los archivos soltados sobre un lanzamiento abierto se añaden; una foto se recoloca arrastrándola (o con Alt y las flechas) y Ctrl+S guarda la ficha. En los editores de publicaciones y de clientes Ctrl+S también guarda, y sobre una publicación se puede soltar una foto o un vídeo.
 
 **Publicaciones** (`/publicacion`)
-- Calendario (mes o semana), tablero y métricas, filtrados por red y texto.
+- Calendario (mes o semana), tablero, lista y métricas, filtrados por red y texto. Una publicación se arrastra a otro día o a otra columna, y se deshace.
 - **Cola de publicaciones** agrupa las atrasadas, las de los próximos siete días y las que no tienen fecha.
 - **Desde un medio** busca o crea el borrador de una cosa de otra app, buscándola en la memoria central o dando su referencia `hoard://`.
 - Cada publicación guarda red (Instagram Reel o post, TikTok, YouTube Short o vídeo, X, Cults3D, otra), estado, fecha, título, texto, etiquetas, archivo, enlace y notas, con el límite de caracteres de su red. **Marcar publicada** apunta el enlace y la hora: el contenido se sube aparte. **Subir foto o vídeo** adjunta el archivo desde el editor.
@@ -44,7 +44,7 @@ Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo
 
 **Páginas y formularios** (`/websites`)
 - Publica una carpeta o un ZIP en una dirección fija de este equipo, con servidor Python propio si lo trae. El mismo nombre corto la pone al día; se puede retirar y deshacer el último cambio sin perder sus formularios. Mercator vuelve a levantar las páginas activas al arrancar.
-- Cada página tiene su buzón: pendientes, tratados o todos. **Crear o abrir oportunidad** crea la oportunidad con el mensaje, o abre la que ya tenía.
+- Cada página tiene su buzón: pendientes, tratados o todos. **Todos los formularios** junta los de todas. **Crear o abrir oportunidad** crea la oportunidad con el mensaje, o abre la que ya tenía.
 - Los agentes pueden probar un formulario con un envío sintético, deshacer la prueba y exportar la página como ZIP con su huella.
 - [Formatos de paquete, formulario y destinos públicos](docs/website-publishing.md).
 
