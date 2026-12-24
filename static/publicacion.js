@@ -166,11 +166,12 @@ async function loadQueue() {
 }
 
 function render() {
-  for (const name of ["calendar", "board", "metrics"]) $("#view-" + name).hidden = state.view !== name;
+  for (const name of ["calendar", "board", "list", "metrics"]) $("#view-" + name).hidden = state.view !== name;
   for (const button of document.querySelectorAll("[data-view]")) button.setAttribute("aria-selected", String(button.dataset.view === state.view));
   for (const button of document.querySelectorAll("[data-cal]")) button.setAttribute("aria-selected", String(button.dataset.cal === state.cal));
   if (state.view === "calendar") renderCalendar();
   else if (state.view === "board") renderBoard();
+  else if (state.view === "list") renderPostList();
   else renderMetrics();
 }
 
@@ -187,6 +188,7 @@ function chip(post) {
   Object.assign(face.dataset, { hoardThing: post.ref || "hoard://mercator/post/" + post.id, hoardType: "text", hoardTitle: post.title || post.caption.slice(0, 40) });
   face.append(...button.childNodes);
   button.append(face);
+  drags(button, post);
   return button;
 }
 
@@ -232,8 +234,89 @@ function renderCalendar() {
     top.append(add);
     cell.append(top);
     for (const post of (byDay.get(key) || []).sort((a, b) => postWhen(a).localeCompare(postWhen(b)))) cell.append(chip(post));
+    takes(cell, post => {
+      if (post.status === "published" || postWhen(post).slice(0, 10) === key) return;
+      void place(post, {scheduled_at: `${key}T${(post.scheduled_at || "").slice(11, 16) || "10:00"}`, status: "scheduled"},
+        comparisonText(`Pasa al ${new Date(key + "T12:00").toLocaleDateString("es-ES", {day: "numeric", month: "long"})}.`, `Moved to ${new Date(key + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "long"})}.`));
+    }, {scheduled_at: `${key}T10:00`, status: "scheduled"});
     grid.append(cell);
   }
+}
+
+// A post is dragged to another day of the calendar or another column of the board. Something of another app, too: it
+// becomes a post there.
+const POST_DRAG = "text/x-mercator-post";
+function drags(node, post) {
+  node.draggable = true;
+  node.addEventListener("dragstart", event => { event.dataTransfer.setData(POST_DRAG, String(post.id)); });
+}
+function takes(node, take, fields) {
+  node.dataset.hoardOwnDrop = "";
+  const ours = event => [POST_DRAG, "application/x-hoard-thing"].some(type => event.dataTransfer.types.includes(type));
+  node.addEventListener("dragover", event => {
+    if (ours(event)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; node.classList.add("drop-here"); }
+  });
+  node.addEventListener("dragleave", event => { if (!node.contains(event.relatedTarget)) node.classList.remove("drop-here"); });
+  node.addEventListener("drop", event => {
+    node.classList.remove("drop-here");
+    if (!ours(event)) return;
+    event.preventDefault(); event.stopPropagation();
+    const post = state.posts.find(row => row.id === Number(event.dataTransfer.getData(POST_DRAG)));
+    if (post) { take(post); return; }
+    for (const thing of window.hoardGestures?.dragData?.(event) || []) {
+      if (thing.uri && !thing.uri.startsWith("hoard://mercator/")) void bring(thing, fields);
+    }
+  });
+}
+async function bring(thing, fields) {
+  try {
+    const got = await api("/api/posts/from-media", {media_ref: thing.uri, platform: state.platform || "instagram_reel", ...(thing.title ? {title: thing.title.slice(0, 300)} : {})});
+    if (got.created) await api("/api/posts", {post_id: got.post.id, ...fields});
+    await load();
+    openPostDetail(got.post.id);
+  } catch (error) { say(error.message); }
+}
+async function place(post, fields, text) {
+  const before = Object.fromEntries(Object.keys(fields).map(key => [key, post[key] ?? null]));
+  try {
+    await api("/api/posts", {post_id: post.id, ...fields});
+    await load();
+    const undo = el("button", "ghost", comparisonText("Deshacer", "Undo"));
+    undo.type = "button";
+    undo.onclick = async () => {
+      try { await api("/api/posts", {post_id: post.id, ...before}); await load(); } catch (error) { say(error.message); }
+    };
+    say(text + " ");
+    $("#pub-status").append(undo);
+  } catch (error) { say(error.message); }
+}
+
+function renderPostList() {
+  const now = new Date(), soon = new Date(Date.now() + 7 * 864e5), when = post => new Date(postWhen(post));
+  const waiting = post => post.status === "scheduled" && post.scheduled_at;
+  let left = filtered().sort((a, b) => (postWhen(a) || "9").localeCompare(postWhen(b) || "9"));
+  const groups = [["Atrasadas", post => waiting(post) && when(post) < now], ["Próximos siete días", post => waiting(post) && when(post) <= soon],
+    ["Más adelante", waiting], ["Sin programar", post => ["idea", "draft", "scheduled"].includes(post.status)],
+    ["Publicadas", post => post.status === "published"], ["Archivadas", () => true]];
+  const body = $("#post-list");
+  body.replaceChildren();
+  for (const [label, belongs] of groups) {
+    const mine = left.filter(belongs);
+    left = left.filter(post => !mine.includes(post));
+    if (!mine.length) continue;
+    if (label === "Publicadas") mine.reverse();
+    const head = el("tr"), title = el("th", "", `${label} (${mine.length})`);
+    title.colSpan = 5; title.scope = "rowgroup"; head.append(title); body.append(head);
+    for (const post of mine) {
+      const row = el("tr"), name = el("td"), open = el("button", "post-card-title", post.title || post.caption.slice(0, 60) || `#${post.id}`);
+      open.type = "button"; open.onclick = () => openPostDetail(post.id); name.append(open);
+      row.append(name, el("td", "", platformLabel(post.platform)), el("td", "", STATUS_LABELS[post.status]),
+        el("td", label === "Atrasadas" ? "error" : "", postWhen(post).replace("T", " ").slice(0, 16)),
+        el("td", "", post.metrics_latest?.views == null ? "" : number(post.metrics_latest.views)));
+      body.append(row);
+    }
+  }
+  if (!body.childElementCount) { const row = el("tr"), cell = el("td", "empty", "Nada coincide."); cell.colSpan = 5; row.append(cell); body.append(row); }
 }
 
 function renderBoard() {
@@ -269,8 +352,14 @@ function renderBoard() {
         move.append(button);
       }
       card.append(title, meta, move);
+      drags(card, post);
       column.append(card);
     }
+    takes(column, post => {
+      if (post.status === status) return;
+      if ((status === "scheduled" && !post.scheduled_at) || (status === "published" && !post.url)) openEditor(post, {status});
+      else void place(post, {status}, comparisonText(`Pasa a ${STATUS_LABELS[status].toLowerCase()}.`, "Moved."));
+    }, {status: ["idea", "draft"].includes(status) ? status : "draft"});
     board.append(column);
   }
 }

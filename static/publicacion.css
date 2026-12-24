@@ -160,3 +160,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 #campaign-dataset-history{margin-top:1rem}
 #campaign-dataset-history h4{margin:0}
 #campaign-dataset-history .campaign-finding-links{align-items:center}
+.drop-here{outline:2px solid var(--hoard-accent);outline-offset:-2px;background:var(--hoard-accent-soft)}
+#pub-status .ghost{padding:.2rem .6rem}
+.post-list :is(td,th){padding-right:1rem}.post-list :is(td,th):nth-child(2){text-align:left}
+.post-list th[scope=rowgroup]{padding-top:1.4rem;text-align:left}
+.post-list td{white-space:nowrap}.post-list td:first-child{white-space:normal;min-width:12rem}

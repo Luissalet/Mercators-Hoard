@@ -62,6 +62,7 @@
         <div class="seg" role="tablist" aria-label="Vista">
           <button type="button" role="tab" data-view="calendar" aria-selected="true">Calendario</button>
           <button type="button" role="tab" data-view="board" aria-selected="false">Tablero</button>
+          <button type="button" role="tab" data-view="list" aria-selected="false">Lista</button>
           <button type="button" role="tab" data-view="metrics" aria-selected="false">Métricas</button>
         </div>
         <label class="inline">Plataforma <select id="filter-platform"><option value="">Todas</option></select></label>
@@ -140,6 +141,7 @@
       </section>
 
       <section id="view-board" aria-label="Tablero" hidden><div id="board" class="board"></div></section>
+      <section id="view-list" aria-label="Lista" class="table-wrap" hidden><table class="post-list"><thead><tr><th>Publicación</th><th>Red</th><th>Estado</th><th>Cuándo</th><th>Visualizaciones</th></tr></thead><tbody id="post-list"></tbody></table></section>
 
       <section id="view-metrics" aria-label="Métricas" hidden>
         <div id="metrics-totals"></div>
