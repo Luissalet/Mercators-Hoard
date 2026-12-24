@@ -118,6 +118,19 @@
     }
     if (!target.childElementCount) target.append(node('p', words.empty));
   }
+  // What a recorded change says, field by field, in words.
+  function changeLines(note, row) {
+    const names = {title:local('Título','Title'),company_id:local('Empresa','Company'),stage:local('Etapa','Stage'),amount:local('Importe','Value'),currency:local('Moneda','Currency'),
+      probability:local('Probabilidad','Probability'),next_action:local('Próxima acción','Next action'),due_on:local('Seguimiento','Follow-up'),project:local('Proyecto','Project'),
+      owner:local('Responsable','Owner'),notes:local('Notas','Notes'),people_ref:local('Contacto','Contact'),source_ref:local('Fuente','Source'),document_refs:local('Documentos','Documents')};
+    const said = (key, value) => value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length) ? local('vacío','empty')
+      : key === 'company_id' ? (value === row.company_id && row.company_name) || value : key === 'stage' ? labels[value] || value : Array.isArray(value) ? value.join(', ') : String(value);
+    const data = JSON.parse(note), changes = data.changes || data;
+    return Object.entries(changes).filter(([key, value]) => names[key] && !(value && typeof value === 'object' && !Array.isArray(value) && said(key, value.before) === said(key, value.after))).map(([key, value]) => {
+      const pair = value && typeof value === 'object' && !Array.isArray(value) ? [value.before, value.after] : null;
+      return node('p', pair ? `${names[key]}: ${said(key, pair[0])} → ${said(key, pair[1])}` : `${names[key]}: ${said(key, value)}`);
+    });
+  }
   function companyScope(company) {
     filters.elements.company_id.value=company?.id||'';
     $('#crm-company-scope').hidden=!company;
@@ -182,6 +195,7 @@
     field(grid,'source_ref',local('Fuente (referencia Hoard)','Source (family address)'),row.source_ref);field(grid,'notes',local('Notas','Notes'),row.notes,'textarea');
     const actions=node('div');actions.className='crm-actions';const save=node('button',local('Guardar','Save')),cancel=node('button',local('Cerrar editor','Close editor'));save.type='submit';save.className='primary';cancel.type='button';cancel.onclick=()=>{editor.hidden=true;editor.replaceChildren();};actions.append(save,cancel);
     if(kind==='company'&&id){const related=node('button',local('Ver sus oportunidades','View company deals'));related.type='button';related.onclick=()=>companyScope({id:row.id,name:row.name});actions.append(related);}
+    if(kind==='deal'&&id){const company=node('button',local('Ver la empresa','View the company'));company.type='button';company.onclick=()=>void work(()=>edit('company',row.company_id));actions.append(company);}
     if (id && row.ref && family) actions.append(family.copyButton(row.ref));
     if (kind === 'deal' && id && row.next_action && family) {
       const button = node('button', english ? 'Record saved action as a commitment' : 'Anotar la acción guardada como compromiso');
@@ -256,7 +270,7 @@
           time.dateTime=value;definition.append(time,node('code',value));group.append(node('dt',label),definition);dates.append(group);
         }
         li.append(dates);
-        if(activity.kind==='change'){const details=node('details');details.append(node('summary',local('Cambio registrado','Recorded change')),node('pre',JSON.stringify(JSON.parse(activity.note),null,2)));li.append(details);}else li.append(node('p',activity.note),node('small',activity.source_ref));history.append(li);
+        if(activity.kind==='change'){li.append(...changeLines(activity.note,row));const details=node('details');details.append(node('summary',local('Registro completo','Full record')),node('pre',JSON.stringify(JSON.parse(activity.note),null,2)));li.append(details);}else li.append(node('p',activity.note),node('small',activity.source_ref));history.append(li);
       }editor.append(history);
       // «Family links»: the source references of the activity open in the app that owns them.
       family?.enhance(history, {describe: false});
