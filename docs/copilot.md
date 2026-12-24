@@ -12,7 +12,7 @@ Mercator mounts the shared HoardLink `CopilotRelay` on its standard-library HTTP
 
 The shared relay preserves upstream responses, streaming and uploaded bytes. The interface receives the launcher once, whichever address it is opened at. APIs and other static files retain their content. The same chat component moves into an open native dialog, preserving its session and draft, and returns to the page when the dialog closes.
 
-`window.hoardCopilot.context(base)` (`static/shell.js`) returns the section, its filters, the open editor and `active_objects`; each section module exports its own `context`. New records return an empty object list. Editor fields contain only user changes, with metrics, activity and CSV mapping drafts included where relevant. No project identity is inferred from an arbitrary CRM project label or an analytics query label.
+`window.hoardCopilot.context(base)` (`static/copilot-context.js`) returns the page, its filters, the open editor and `active_objects`; each section registers its own `context` with `window.mercatorCopilot`. New records return an empty object list. Editor fields contain only user changes, with metrics, activity and CSV mapping drafts included where relevant. No project identity is inferred from an arbitrary CRM project label or an analytics query label.
 
 `onTurnEnd` refreshes current lists and saved metrics without reopening editors, resetting forms or contacting analytics providers. Existing CRM revision-aware writes remain available; `crm_patch` and partial publication saves preserve other current fields within the store transaction. Changes to the same field follow normal save order.
 

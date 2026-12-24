@@ -11,7 +11,7 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 ## What it does
 
 **Launches** (`/lanzamientos`, also `/#lanzamientos`)
-- Gathers on one bench everything needed to put something on sale: photos and clips in order, the files being sold, title, description, tags, price and posts. Start from a catalogue product, a thing from another app, a file or a title.
+- Gathers on one page everything needed to put something on sale: photos and clips in order, the files being sold, title, description, tags, price and posts. Start from a catalogue product, a thing from another app, a file or a title.
 - Says what is missing (file, photos, cover, description, tags, price, dated posts) and takes you to where it is fixed.
 - Shows the cover cropped to 16:9 and 4:5 and how much it loses. Photos are ordered with the arrow buttons, and a removal can be undone.
 - Works out what you keep per sale after the fee, material, hours and other costs, and the price that breaks even.
@@ -40,7 +40,7 @@ Mercator keeps everything on this computer (`data/mercator.sqlite3` by default) 
 
 **Sales** (`/#ventas`)
 - Imports the shop CSV by mapping date, product and amount; currency and order are optional (EUR when there is no currency). Understands comma, semicolon and tab, `1.234,56`, `1,234.56`, `28/09/2026`, `Sep 14, 2026`… Importing the same file again does not duplicate sales.
-- Income per month and product, per currency and never added together. Each import can be opened and undone.
+- Income per month and product, per currency and never added together. The last import opens with **View last batch** (**Ver último lote**), and any batch from its own link; an open batch can be taken back.
 
 **Sites and forms** (`/websites`)
 - Publishes a folder or ZIP at a fixed address on this computer, with its own Python server if it has one. The same short name updates it; it can be taken down and the last change undone without losing its form entries. Mercator brings active sites back when it starts.
@@ -129,7 +129,7 @@ Events include `mercator.post.scheduled`, `mercator.post.published`, `mercator.p
 | `hoard_link/` | vendored shared family library and its [licence](hoard_link/LICENSE) |
 | `static/` | interface: plain HTML, CSS and JavaScript (`index.html`, `lanzamientos.html`, `publicacion.html`, `websites.html`) |
 | `docs/` | calendar export, website publishing and copilot references |
-| `tests/` | Python and JS tests |
+| `tests/` | Python tests |
 | `data/` | SQLite database, token, copilot space (not tracked) |
 
 Data is opened with `hoard_link.sqlkit.Database`: one shared connection, WAL, 15 s busy timeout, versioned migrations.
@@ -138,7 +138,6 @@ Data is opened with `hoard_link.sqlkit.Database`: one shared connection, WAL, 15
 
 ```sh
 python -m unittest discover -s tests
-node --test "tests/*.test.mjs"
 ```
 
 The Python suite also runs with `python -m pytest tests` if pytest is installed. The stdio bridge tests need the `mcp` package and are skipped without it.

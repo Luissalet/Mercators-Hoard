@@ -11,7 +11,7 @@ Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo
 ## Qué hace
 
 **Lanzamientos** (`/lanzamientos`, también `/#lanzamientos`)
-- Reúne en una mesa todo lo que hace falta para sacar algo a la venta: fotos y vídeos en orden, archivos que se venden, título, descripción, etiquetas, precio y publicaciones. Se empieza desde un producto del catálogo, una cosa de otra app, un archivo o un título.
+- Reúne en una misma ficha todo lo que hace falta para sacar algo a la venta: fotos y vídeos en orden, archivos que se venden, título, descripción, etiquetas, precio y publicaciones. Se empieza desde un producto del catálogo, una cosa de otra app, un archivo o un título.
 - Dice qué falta (archivo, fotos, portada, descripción, etiquetas, precio, publicaciones con fecha) y lleva al sitio donde se arregla.
 - Enseña cómo queda la portada recortada a 16:9 y 4:5 y cuánto pierde. Las fotos se ordenan con las flechas, y lo que se quita se puede deshacer.
 - Calcula lo que queda por venta con la comisión, el material, las horas y otros gastos, y desde qué precio se cubren.
@@ -40,7 +40,7 @@ Mercator guarda todo en este equipo (`data/mercator.sqlite3` por defecto) y solo
 
 **Ventas** (`/#ventas`)
 - Importa el CSV de la tienda asignando fecha, producto e importe; la moneda y el pedido son opcionales (sin moneda, EUR). Entiende coma, punto y coma y tabulador, `1.234,56`, `1,234.56`, `28/09/2026`, `Sep 14, 2026`… Repetir el mismo archivo no duplica ventas.
-- Ingresos por mes y por producto, por moneda y sin sumarlas entre sí. Cada importación se puede abrir y quitar.
+- Ingresos por mes y por producto, por moneda y sin sumarlas entre sí. La última importación se abre con **Ver último lote**, y cualquiera desde su enlace; un lote abierto se puede retirar.
 
 **Páginas y formularios** (`/websites`)
 - Publica una carpeta o un ZIP en una dirección fija de este equipo, con servidor Python propio si lo trae. El mismo nombre corto la pone al día; se puede retirar y deshacer el último cambio sin perder sus formularios. Mercator vuelve a levantar las páginas activas al arrancar.
@@ -127,7 +127,7 @@ Los eventos incluyen `mercator.post.scheduled`, `mercator.post.published`, `merc
 | `hoard_link/` | biblioteca compartida de la familia y su [licencia](hoard_link/LICENSE) |
 | `static/` | interfaz: HTML, CSS y JavaScript sueltos (`index.html`, `lanzamientos.html`, `publicacion.html`, `websites.html`) |
 | `docs/` | referencias de exportación de calendario, publicación web y copiloto |
-| `tests/` | pruebas de Python y JS |
+| `tests/` | pruebas de Python |
 | `data/` | base SQLite, token, espacio del copiloto (no versionado) |
 
 Los datos se abren con `hoard_link.sqlkit.Database`: una conexión compartida, WAL, espera de 15 s por bloqueo y migraciones versionadas.
@@ -136,7 +136,6 @@ Los datos se abren con `hoard_link.sqlkit.Database`: una conexión compartida, W
 
 ```sh
 python -m unittest discover -s tests
-node --test "tests/*.test.mjs"
 ```
 
 También puedes ejecutar las pruebas de Python con `python -m pytest tests` si tienes pytest. Las pruebas del puente stdio necesitan el paquete `mcp` y se omiten si no está instalado.

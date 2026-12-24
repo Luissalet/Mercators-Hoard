@@ -72,4 +72,4 @@ En una publicación programada o publicada, «Relacionado» consulta todas las e
 
 ## Interfaz
 
-Una sola página para todo: `/#lanzamientos`, `/#publicaciones`, `/#catalogo`, `/#ventas`, `/#crm`, `/#empresas`, `/#formularios`, `/#webs`, `/#analitica` y `/#proyectos`. `/#lanzamiento-N`, `/#serie-ID` y `/#post-N` abren una ficha. Las direcciones de las páginas anteriores (`/publicacion`, `/websites`, `?crm=`, `?batch=`, `?catalog_preview=`) siguen llegando al mismo sitio.
+Cuatro páginas. La portada (`/`) reúne en una sola proyectos (`/#proyectos`), clientes (`/#crm`), analítica web (`/#analitica`), ventas (`/#ventas`) y catálogo (`/#catalogo`). Lanzamientos está en `/lanzamientos` (`/#lanzamientos`, `/#lanzamiento-N` y `/#serie-ID` llevan allí), publicaciones en `/publicacion` (una ficha, `/publicacion#post-N`) y webs con sus formularios en `/websites` (`/websites?site=…`).
